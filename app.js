@@ -153,7 +153,7 @@
     return DEFAULT_GREETING;
   }
 
-  function speakGreetingOnce(allowMidnightFinale = false) {
+  function speakGreetingOnce(allowMidnightFinale = false, fromGesture = false) {
     if (!allowMidnightFinale && (state.greetingSpokenOnce || state.greetingQueued)) return;
     if (!allowMidnightFinale) {
       state.greetingQueued = true;
@@ -161,7 +161,10 @@
 
     const text = buildGreetingText();
     dom.floatingWishQuote.textContent = `“${text}”`;
-    const res = audio.speak(text, { kind: allowMidnightFinale ? 'midnight' : 'greeting' });
+    const res = audio.speak(text, {
+      kind: allowMidnightFinale ? 'midnight' : 'greeting',
+      fromGesture
+    });
     if (res === false && !allowMidnightFinale) {
       state.greetingQueued = false;
     }
@@ -387,23 +390,27 @@
         : `${mins} ${minWord} LEFT IN 2027 ✨`;
 
       if (speakNow) {
-        audio.playCountdownTick(clamped === 60);
-        const inFinalTen = clamped <= 600;
-        const shouldSpeak =
-          !state.finalLockAnnouncedEntry ||
-          secs === 0 ||
-          secs === 30 ||
-          (inFinalTen && (secs === 45 || secs === 15));
+        try {
+          audio.playCountdownTick(clamped === 60);
+          const inFinalTen = clamped <= 600;
+          const shouldSpeak =
+            !state.finalLockAnnouncedEntry ||
+            secs === 0 ||
+            secs === 30 ||
+            (inFinalTen && (secs === 45 || secs === 15));
 
-        if (shouldSpeak) {
-          state.finalLockAnnouncedEntry = true;
-          popLockNumbers();
-          pulseLockShockwave();
-          audio.speakCount(formatSpokenCountdownPhrase(clamped), false);
-          engine.launchRocket(window.innerWidth * (0.2 + Math.random() * 0.6), window.innerHeight * 0.24, {
-            type: secs === 0 ? 'heart' : 'star',
-            power: 1.15
-          });
+          if (shouldSpeak) {
+            state.finalLockAnnouncedEntry = true;
+            popLockNumbers();
+            pulseLockShockwave();
+            audio.speakCount(formatSpokenCountdownPhrase(clamped), false);
+            engine.launchRocket(window.innerWidth * (0.2 + Math.random() * 0.6), window.innerHeight * 0.24, {
+              type: secs === 0 ? 'heart' : 'star',
+              power: 1.15
+            });
+          }
+        } catch (e) {
+          // Never allow audio/canvas error to interrupt live countdown clock
         }
       }
     } else if (clamped >= 1) {
@@ -428,26 +435,30 @@
       }
 
       if (speakNow) {
-        popLockNumbers();
-        pulseLockShockwave();
-        if (clamped <= 10) {
-          audio.playCountdownPulse(Math.min(5, Math.ceil(clamped / 2)));
-          engine.launchRocket(
-            window.innerWidth * (0.14 + ((10 - clamped) / 10) * 0.72),
-            window.innerHeight * 0.22,
-            { type: clamped % 2 === 0 ? 'heart' : 'star', power: 1.2 }
-          );
-        } else {
-          audio.playCountdownTick(true);
-          if (clamped % 10 === 0) {
-            engine.launchRocket(window.innerWidth * 0.5, window.innerHeight * 0.24, {
-              type: 'heart',
-              power: 1.1
-            });
+        try {
+          popLockNumbers();
+          pulseLockShockwave();
+          if (clamped <= 10) {
+            audio.playCountdownPulse(Math.min(5, Math.ceil(clamped / 2)));
+            engine.launchRocket(
+              window.innerWidth * (0.14 + ((10 - clamped) / 10) * 0.72),
+              window.innerHeight * 0.22,
+              { type: clamped % 2 === 0 ? 'heart' : 'star', power: 1.2 }
+            );
+          } else {
+            audio.playCountdownTick(true);
+            if (clamped % 10 === 0) {
+              engine.launchRocket(window.innerWidth * 0.5, window.innerHeight * 0.24, {
+                type: 'heart',
+                power: 1.1
+              });
+            }
           }
+          // Speak every single second from 59 down to 1 warmly!
+          audio.speakWarmSecond(clamped);
+        } catch (e) {
+          // Never allow audio/canvas error to interrupt live countdown clock
         }
-        // Speak every single second from 59 down to 1 warmly!
-        audio.speakWarmSecond(clamped);
       }
     }
   }
@@ -512,7 +523,7 @@
     dom.yearStage.classList.add('is-igniting');
   }
 
-  function igniteFullVolumeExperience() {
+  function igniteFullVolumeExperience(fromGesture = true) {
     if (state.finalLocked || state.entered) return;
     state.entered = true;
     state.audioUnlocked = true;
@@ -520,7 +531,11 @@
     dom.portalOverlay.classList.add('is-dismissed');
     triggerYearIgnition();
 
-    audio.initAudioContext();
+    if (fromGesture) {
+      audio.markUserGestureUnlocked();
+    } else {
+      audio.initAudioContext();
+    }
     audio.startAmbientSparkleLoop();
     audio.playCelebrationFanfare();
 
@@ -529,7 +544,7 @@
     setTimeout(() => engine.burstConfetti(window.innerWidth < 600 ? 85 : 130), 420);
 
     // Speaks the Happy New Year 2027 text JUST ONCE
-    speakGreetingOnce(false);
+    speakGreetingOnce(false, fromGesture);
   }
 
   const TARGET_2027 = new Date(2027, 0, 1, 0, 0, 0, 0);
@@ -603,45 +618,38 @@
      ------------------------------------------------------------------------ */
 
   function bindUI() {
-    // Mobile & Desktop: keep 100% full audio AND strict Screen Wake Lock active on any touch while inside the website
+    // Mobile & Desktop: keep 100% full audio & Wake Lock active on user gesture
     const keepMobileAudioFull = () => {
-      audio.requestScreenWakeLock();
       if (state.entered || state.finalLocked) {
-        audio.initAudioContext();
-        audio.enforceFullVolume();
+        audio.markUserGestureUnlocked();
       }
-      // If auto-start on load was blocked by browser autoplay before user tapped, speak greeting EXACTLY ONCE now
       if (state.entered && !state.finalLocked && !state.greetingSpokenOnce && !state.greetingQueued) {
-        speakGreetingOnce(false);
+        speakGreetingOnce(false, true);
       }
     };
-    window.addEventListener('touchstart', keepMobileAudioFull, { passive: true });
-    window.addEventListener('touchend', keepMobileAudioFull, { passive: true });
+    window.addEventListener('click', keepMobileAudioFull, { passive: true });
     window.addEventListener('pointerdown', keepMobileAudioFull, { passive: true });
 
-    dom.portalOverlay.addEventListener('click', () => igniteFullVolumeExperience());
-    dom.portalOverlay.addEventListener('touchend', () => igniteFullVolumeExperience(), { passive: true });
+    dom.portalOverlay.addEventListener('click', () => igniteFullVolumeExperience(true));
     dom.igniteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      igniteFullVolumeExperience();
+      igniteFullVolumeExperience(true);
     });
 
-    // During final 30-min lock: absorb all taps & ONLY unlock full-volume countdown audio + Screen Wake Lock
+    // Trusted iOS & Android click handler on final 30-min lock overlay (NO touchend preventDefault blocking iOS click!)
     const unlockFinalLockAudio = (e) => {
-      if (e && e.cancelable) e.preventDefault();
       if (e) e.stopPropagation();
-      audio.requestScreenWakeLock();
+      audio.markUserGestureUnlocked();
       if (!state.audioUnlocked || !state.speechStartedOnce) {
         state.audioUnlocked = true;
         dom.finalLockAudioHint.classList.add('hidden');
-        audio.initAudioContext();
         audio.startAmbientSparkleLoop();
         audio.playLanternChime();
         if (lastCountdownTotalSec > 0 && lastCountdownTotalSec <= FINAL_LOCK_SECONDS) {
           if (lastCountdownTotalSec <= 59) {
-            audio.speakWarmSecond(lastCountdownTotalSec);
+            audio.speakWarmSecond(lastCountdownTotalSec, { fromGesture: true });
           } else {
-            audio.speakCount(formatSpokenCountdownPhrase(lastCountdownTotalSec), false);
+            audio.speakCount(formatSpokenCountdownPhrase(lastCountdownTotalSec), false, { fromGesture: true });
           }
         }
       } else {
@@ -649,7 +657,6 @@
       }
     };
     dom.finalLockOverlay.addEventListener('click', unlockFinalLockAudio);
-    dom.finalLockOverlay.addEventListener('touchend', unlockFinalLockAudio, { passive: false });
 
     // Subtle 3D tilt on Hero 2027
     window.addEventListener('pointermove', (e) => {
@@ -715,8 +722,15 @@
      BOOT
      ------------------------------------------------------------------------ */
 
+  // Dual-clock heartbeat: setInterval + rAF guard so iOS Safari can NEVER freeze the live countdown!
   updateCountdown();
-  setInterval(() => updateCountdown(), 250);
+  setInterval(() => {
+    try { updateCountdown(); } catch (e) { /* keep ticking */ }
+  }, 250);
+  (function tickClockRAF() {
+    try { updateCountdown(); } catch (e) { /* keep ticking */ }
+    requestAnimationFrame(tickClockRAF);
+  })();
   startAutoColorCycle();
   bindUI();
   renderCrystalOrb();
@@ -724,27 +738,34 @@
   setTimeout(() => engine.launchRocket(window.innerWidth * 0.24, window.innerHeight * 0.22, { type: 'heart' }), 380);
   setTimeout(() => engine.launchRocket(window.innerWidth * 0.76, window.innerHeight * 0.24, { type: 'star' }), 860);
 
-  // Attempt automatic full-volume start on link open if browser permits autoplay
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (AudioCtx) {
-      const probe = new AudioCtx();
-      if (probe.state === 'running') {
-        probe.close().catch(() => {});
-        state.audioUnlocked = true;
-        if (!state.finalLocked) {
-          igniteFullVolumeExperience();
-        } else {
-          dom.finalLockAudioHint.classList.add('hidden');
-          audio.initAudioContext();
-          audio.startAmbientSparkleLoop();
+  // On Desktop / Android (non-iOS): auto-start full volume if browser allows autoplay on load
+  if (!audio.isIOS) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        const probe = new AudioCtx();
+        if (probe.state === 'running') {
+          if (typeof probe.close === 'function') {
+            const p = probe.close();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+          state.audioUnlocked = true;
+          audio.userGestureUnlocked = true;
+          if (!state.finalLocked) {
+            igniteFullVolumeExperience(false);
+          } else {
+            dom.finalLockAudioHint.classList.add('hidden');
+            audio.initAudioContext();
+            audio.startAmbientSparkleLoop();
+          }
+        } else if (typeof probe.close === 'function') {
+          const p = probe.close();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
         }
-      } else {
-        probe.close().catch(() => {});
       }
+    } catch (e) {
+      // Handled cleanly on first tap
     }
-  } catch (e) {
-    // Handled cleanly on first tap on the welcome veil
   }
 
   window.__NYE2027_TEST_TICK__ = updateCountdown;

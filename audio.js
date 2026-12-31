@@ -1,11 +1,10 @@
 /* ==========================================================================
-   HAPPY NEW YEAR 2027 — FULL-VOLUME REAL FEMALE VOICE & MOBILE AUDIO ENGINE
+   HAPPY NEW YEAR 2027 — iOS & ANDROID FULL-VOLUME REAL FEMALE VOICE ENGINE
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
-  // Ranked ultra-realistic, warm, beautiful human female voices (iOS + Android + Windows + macOS)
   const NEURAL_REAL_FEMALE = [
     'ava', 'emma', 'aria', 'jenny', 'sonia', 'ana', 'natasha', 'libby',
     'clara', 'michelle', 'maisie', 'neerja', 'samantha', 'zoe', 'allison',
@@ -19,7 +18,7 @@
     'hazel', 'susan', 'catherine', 'heera', 'veena', 'lekha', 'sangeeta', 'siri'
   ];
 
-  // Strict exclusion list — NO male or robotic voice is ever allowed (iOS + Android + Desktop)
+  // Strict exclusion list — NO male or robotic voice is ever allowed
   const MALE_OR_ROBOTIC = [
     'david', 'mark', 'george', 'guy', 'ryan', 'andrew', 'brian', 'daniel',
     'alex', 'fred', 'christopher', 'eric', 'steffan', 'roger', 'william',
@@ -31,10 +30,6 @@
     'aaron', 'gordon', 'rishi', 'martin', 'gbb', 'gbd', 'tpd', 'iom', 'rjs',
     'male', 'man', 'boy', 'espeak', 'robot'
   ];
-
-  // Tiny 0.25s valid silent PCM WAV (keeps both iOS & Android media playback session active at 100% volume)
-  const SILENT_WAV_URI =
-    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
   const SPARKLE_NOTES = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32, 2637.02];
 
@@ -48,23 +43,20 @@
       this.sfxGain = null;
       this.reverbNode = null;
       this.reverbSend = null;
-      this.carrierOsc = null;
       this.pinkNoiseBuffer = null;
 
       this.enabled = false;
       this.inWebsite = true;
       this.isSpeaking = false;
+      this.userGestureUnlocked = false;
       this.energy = 0;
 
-      // Screen Wake Lock & Cross-Platform iOS/Android Media Anchor state
-      this.isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+      const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+      this.isIOS = /iPad|iPhone|iPod/.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       this.wakeLock = null;
       this.wakeRequesting = false;
-      this.wakeVideo = null;
       this.wakeWatchdog = null;
-      this.mediaAnchorAudio = null;
 
-      // Speech synthesis — female-only real human voice at 100% full volume
       this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
       this.voices = [];
       this.voicesLoaded = false;
@@ -89,7 +81,6 @@
       this.requestScreenWakeLock();
     }
 
-    // iOS Safari 17+ Audio Session + Android/iOS Media Session foreground playback mode
     enablePlaybackAudioSession() {
       try {
         if ('audioSession' in navigator && navigator.audioSession) {
@@ -98,68 +89,13 @@
       } catch (e) {
         // Not supported on this browser
       }
-      try {
-        if ('mediaSession' in navigator && navigator.mediaSession) {
-          if (typeof MediaMetadata !== 'undefined') {
-            navigator.mediaSession.metadata = new MediaMetadata({
-              title: 'Happy New Year 2027 ✨',
-              artist: 'Midnight Celebration'
-            });
-          }
-          navigator.mediaSession.playbackState = 'playing';
-        }
-      } catch (e) {
-        // Ignore unsupported mediaSession
-      }
     }
 
-    // Silent looping WAV anchor locks iOS & Android into full-volume foreground media channel
-    startMobileMediaAnchor() {
-      if (!this.inWebsite || document.hidden) return;
-      try {
-        if (!this.mediaAnchorAudio) {
-          const el = document.createElement('audio');
-          el.setAttribute('playsinline', '');
-          el.setAttribute('webkit-playsinline', '');
-          el.loop = true;
-          el.volume = 1.0;
-          el.src = SILENT_WAV_URI;
-          this.mediaAnchorAudio = el;
-        }
-        this.mediaAnchorAudio.volume = 1.0;
-        if (this.mediaAnchorAudio.paused && typeof this.mediaAnchorAudio.play === 'function') {
-          this.mediaAnchorAudio.play().catch(() => {});
-        }
-      } catch (e) {
-        // Ignore if browser blocks before first gesture
-      }
-    }
-
-    stopMobileMediaAnchor() {
-      if (this.mediaAnchorAudio) {
-        try {
-          if (typeof this.mediaAnchorAudio.pause === 'function') {
-            this.mediaAnchorAudio.pause();
-          }
-        } catch (e) {
-          // ignore
-        }
-      }
-      try {
-        if ('mediaSession' in navigator && navigator.mediaSession) {
-          navigator.mediaSession.playbackState = 'paused';
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-
-    // Strictly keep mobile & desktop screen awake while user is inside the website
+    // Native Screen Wake Lock (iOS 16.4+ Safari & Android Chrome/Edge) — zero canvas/video freeze!
     async requestScreenWakeLock() {
       if (!this.inWebsite || document.hidden) return false;
       if (this.wakeLock && !this.wakeLock.released) return true;
       if (this.wakeRequesting) return true;
-      let acquired = false;
 
       if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
         this.wakeRequesting = true;
@@ -167,20 +103,14 @@
           this.wakeLock = await navigator.wakeLock.request('screen');
           this.wakeLock.addEventListener('release', () => {
             if (this.inWebsite && !document.hidden) {
-              setTimeout(() => this.requestScreenWakeLock(), 300);
+              setTimeout(() => this.requestScreenWakeLock(), 400);
             }
           });
-          acquired = true;
         } catch (e) {
-          // Will retry on first touch gesture or fallback below
+          // Will re-request on user tap
         } finally {
           this.wakeRequesting = false;
         }
-      }
-
-      // Fallback screen-keep-awake stream for older mobile browsers without navigator.wakeLock
-      if (!acquired) {
-        this.startWakeVideoFallback();
       }
 
       if (!this.wakeWatchdog) {
@@ -192,44 +122,7 @@
         }, 12000);
       }
 
-      return acquired;
-    }
-
-    startWakeVideoFallback() {
-      try {
-        if (this.wakeVideo) {
-          if (this.wakeVideo.paused && typeof this.wakeVideo.play === 'function') {
-            this.wakeVideo.play().catch(() => {});
-          }
-          return;
-        }
-        const bgCanvas = document.getElementById('bg-canvas');
-        if (!bgCanvas || typeof bgCanvas.captureStream !== 'function') return;
-
-        const video = document.createElement('video');
-        video.setAttribute('playsinline', '');
-        video.setAttribute('muted', '');
-        video.setAttribute('autoplay', '');
-        video.muted = true;
-        video.playsInline = true;
-        video.loop = true;
-        video.style.position = 'fixed';
-        video.style.width = '1px';
-        video.style.height = '1px';
-        video.style.opacity = '0.001';
-        video.style.pointerEvents = 'none';
-        video.style.zIndex = '-1';
-        video.srcObject = bgCanvas.captureStream(1);
-        if (document.body && typeof document.body.appendChild === 'function') {
-          document.body.appendChild(video);
-        }
-        this.wakeVideo = video;
-        if (typeof video.play === 'function') {
-          video.play().catch(() => {});
-        }
-      } catch (e) {
-        // Ignore if captureStream unsupported
-      }
+      return Boolean(this.wakeLock && !this.wakeLock.released);
     }
 
     releaseScreenWakeLock() {
@@ -241,19 +134,17 @@
         }
       }
       this.wakeLock = null;
-      if (this.wakeVideo) {
-        try {
-          if (typeof this.wakeVideo.pause === 'function') this.wakeVideo.pause();
-        } catch (e) {
-          // ignore
-        }
-      }
+    }
+
+    markUserGestureUnlocked() {
+      this.userGestureUnlocked = true;
+      this.enablePlaybackAudioSession();
+      this.requestScreenWakeLock();
+      this.initAudioContext();
     }
 
     initAudioContext() {
       this.enablePlaybackAudioSession();
-      this.startMobileMediaAnchor();
-      this.requestScreenWakeLock();
 
       if (this.ctx) {
         this.enforceFullVolume();
@@ -266,14 +157,12 @@
       try {
         this.ctx = new AudioCtx();
 
-        // Mobile iOS Safari / Android auto-recovery whenever audio session gets interrupted
         this.ctx.onstatechange = () => {
-          if (this.inWebsite && this.ctx && this.ctx.state !== 'running') {
+          if (this.inWebsite && this.userGestureUnlocked && this.ctx && this.ctx.state !== 'running') {
             this.ctx.resume().catch(() => {});
           }
         };
 
-        // Loud, rich mobile makeup gain feeding a clean brickwall peak limiter (-1dB)
         this.makeupGain = this.ctx.createGain();
         this.makeupGain.gain.value = 1.35;
 
@@ -284,7 +173,6 @@
         this.limiter.attack.value = 0.001;
         this.limiter.release.value = 0.1;
 
-        // 100% FULL VOLUME EVERYWHERE — never lowered, never ducked, never slowed
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = 1.0;
         this.makeupGain.connect(this.limiter);
@@ -299,24 +187,13 @@
         this.sfxGain.gain.value = 1.0;
         this.sfxGain.connect(this.makeupGain);
 
-        // Night-sky concert reverb
-        this.reverbNode = this.createNightSkyReverb(2.1, 2.6);
+        this.reverbNode = this.createNightSkyReverb(1.8, 2.6);
         this.reverbSend = this.ctx.createGain();
-        this.reverbSend.gain.value = 0.48;
+        this.reverbSend.gain.value = 0.42;
         this.reverbSend.connect(this.reverbNode);
         this.reverbNode.connect(this.makeupGain);
 
-        // Sub-audible continuous carrier keeps mobile DAC permanently awake at full volume
-        this.carrierOsc = this.ctx.createOscillator();
-        this.carrierOsc.type = 'sine';
-        this.carrierOsc.frequency.value = 1;
-        const carrierGain = this.ctx.createGain();
-        carrierGain.gain.value = 0.0001;
-        this.carrierOsc.connect(carrierGain);
-        carrierGain.connect(this.masterGain);
-        this.carrierOsc.start();
-
-        this.pinkNoiseBuffer = this.createPinkNoiseBuffer(2.2);
+        this.pinkNoiseBuffer = this.createPinkNoiseBuffer(1.8);
         this.enabled = true;
 
         this.enforceFullVolume();
@@ -331,9 +208,13 @@
     enforceFullVolume() {
       if (!this.inWebsite || !this.ctx) return;
       this.enablePlaybackAudioSession();
-      this.startMobileMediaAnchor();
       if (this.ctx.state !== 'running') {
-        this.ctx.resume().catch(() => {});
+        try {
+          const p = this.ctx.resume();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (e) {
+          // ignore
+        }
       }
       if (this.masterGain) this.masterGain.gain.value = 1.0;
       if (this.makeupGain) this.makeupGain.gain.value = 1.35;
@@ -341,31 +222,33 @@
       if (this.sfxGain) this.sfxGain.gain.value = 1.0;
     }
 
-    // Continuous mobile watchdog keeps audio 100% full & awake until user exits the website
     startVolumeWatchdog() {
       if (this.volumeWatchdog) return;
       this.volumeWatchdog = setInterval(() => {
-        if (!this.inWebsite || !this.ctx) return;
+        if (!this.inWebsite || !this.ctx || !this.userGestureUnlocked) return;
         this.enforceFullVolume();
-      }, 1000);
+      }, 1500);
     }
 
     bindMobileLifecycle() {
       const handleLeave = () => {
         this.inWebsite = false;
         this.stopSpeaking();
-        this.stopMobileMediaAnchor();
         this.releaseScreenWakeLock();
         if (this.ctx && this.ctx.state === 'running') {
-          this.ctx.suspend().catch(() => {});
+          try {
+            const p = this.ctx.suspend();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (e) {
+            // ignore
+          }
         }
       };
 
       const handleReturn = () => {
         this.inWebsite = true;
         this.enablePlaybackAudioSession();
-        this.startMobileMediaAnchor();
-        this.enforceFullVolume();
+        if (this.userGestureUnlocked) this.enforceFullVolume();
         this.requestScreenWakeLock();
       };
 
@@ -400,7 +283,7 @@
       return buffer;
     }
 
-    createNightSkyReverb(duration = 2.0, decay = 2.6) {
+    createNightSkyReverb(duration = 1.8, decay = 2.6) {
       const convolver = this.ctx.createConvolver();
       const sr = this.ctx.sampleRate;
       const len = Math.floor(sr * duration);
@@ -420,7 +303,7 @@
     }
 
     /* ----------------------------------------------------------------------
-       STRICT FEMALE-ONLY REAL HUMAN VOICE ENGINE (ASYNC-SAFE)
+       FEMALE-ONLY REAL HUMAN VOICE ENGINE (iOS SAFARI + ANDROID + DESKTOP)
        ---------------------------------------------------------------------- */
 
     isMaleOrRobotic(v) {
@@ -466,15 +349,17 @@
       if (isFemale) score += 220;
       if (isNeural) score += 170;
       if (isFemale && isNeural) score += 130;
+      // On iOS, strongly prefer locally installed female voices (e.g. Samantha) so speech starts instantaneously
+      if (this.isIOS && v.localService) score += 80;
 
       if (name.includes('ava') && isNeural) score += 95;
       if (name.includes('emma') && isNeural) score += 90;
       if (name.includes('aria') && isNeural) score += 88;
       if (name.includes('jenny') && isNeural) score += 84;
       if (name.includes('sonia') && isNeural) score += 82;
+      if (name.includes('samantha')) score += 86;
       if (name.includes('google uk english female')) score += 78;
       if (name.includes('google us english')) score += 74;
-      if (name.includes('samantha')) score += 72;
       if (name.includes('serena') || name.includes('karen') || name.includes('zoe')) score += 62;
       if (name.includes('zira') || name.includes('hazel')) score += 35;
 
@@ -483,11 +368,15 @@
 
     refreshVoiceList() {
       if (!this.synth) return false;
-      const raw = this.synth.getVoices() || [];
+      let raw = [];
+      try {
+        raw = this.synth.getVoices() || [];
+      } catch (e) {
+        return false;
+      }
       this.rawVoiceCount = raw.length;
       if (!raw.length) return false;
 
-      // Hard-remove ALL male & robotic voices completely
       const nonMale = raw.filter((v) => !this.isMaleOrRobotic(v));
       const confirmedFemale = nonMale.filter((v) => this.isRealFemale(v));
       const pool = confirmedFemale.length ? confirmedFemale : nonMale;
@@ -497,8 +386,7 @@
       this.voicesLoaded = true;
       this.onVoicesLoaded(this.voices, this.selectedVoiceURI);
 
-      // Flush any speech that was queued while voices were loading asynchronously
-      if (this.pendingSpeech && this.inWebsite) {
+      if (this.pendingSpeech && this.inWebsite && (!this.isIOS || this.userGestureUnlocked)) {
         const queued = this.pendingSpeech;
         this.pendingSpeech = null;
         if (this.pendingTimer) {
@@ -554,6 +442,13 @@
 
     speak(text, options = {}) {
       if (!text || !text.trim() || !this.inWebsite) return false;
+
+      // CRITICAL iOS FIX: never jam iOS Safari's SpeechSynthesis queue before first tap!
+      if (this.isIOS && !this.userGestureUnlocked && !options.fromGesture) {
+        this.onSpeakBlocked(text.trim(), options);
+        return false;
+      }
+
       this.initAudioContext();
 
       if (!this.synth) {
@@ -561,11 +456,12 @@
         return false;
       }
 
-      // If browser hasn't populated getVoices() yet on initial load, queue cleanly until voiceschanged fires!
       if (!this.voicesLoaded) {
         this.refreshVoiceList();
       }
-      if (!this.voicesLoaded && this.rawVoiceCount === 0 && !options._retriedAfterWait) {
+
+      // On Desktop/Android only: wait briefly if voices haven't hydrated yet (never delay inside iOS tap gesture!)
+      if (!this.isIOS && !this.voicesLoaded && this.rawVoiceCount === 0 && !options._retriedAfterWait) {
         this.pendingSpeech = { text, options: Object.assign({}, options, { _retriedAfterWait: true }) };
         if (this.pendingTimer) clearTimeout(this.pendingTimer);
         this.pendingTimer = setTimeout(() => {
@@ -580,8 +476,13 @@
       }
 
       const voice = this.getSelectedVoice();
-      if (!voice) {
-        // Strict female-only guarantee: if all device voices are male, never speak with a male voice!
+      // If voices WERE loaded and ALL of them were male, refuse to speak with a male voice
+      if (!voice && this.rawVoiceCount > 0) {
+        this.playCelebrationFanfare();
+        return false;
+      }
+      // On iOS when getVoices() is temporarily empty during first tap, allow native iOS default en-US (Samantha female)!
+      if (!voice && !this.isIOS) {
         this.playCelebrationFanfare();
         return false;
       }
@@ -590,6 +491,7 @@
         clearInterval(this.speechHeartbeat);
         this.speechHeartbeat = null;
       }
+
       const wasActive = Boolean(this.synth.speaking || this.synth.pending);
       if (wasActive) {
         try {
@@ -603,13 +505,16 @@
       const spokenText = (options.spokenText || cleanDisplay).replace(/\b2027\b/g, 'twenty twenty-seven');
 
       const utterance = new SpeechSynthesisUtterance(spokenText);
-      utterance.voice = voice;
-      utterance.lang = voice.lang || 'en-US';
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang || 'en-US';
+      } else {
+        utterance.lang = 'en-US';
+      }
 
-      // Warm, graceful, natural female timbre at 100% FULL volume
-      const isNaturalHuman = this.isNeuralOrNatural(voice);
-      utterance.rate = options.rate ?? (isNaturalHuman ? 0.93 : 0.92);
-      utterance.pitch = options.pitch ?? (isNaturalHuman ? 1.02 : 1.06);
+      const isNaturalHuman = voice ? this.isNeuralOrNatural(voice) : true;
+      utterance.rate = options.rate ?? (isNaturalHuman ? 0.94 : 0.92);
+      utterance.pitch = options.pitch ?? (this.isIOS ? 1.0 : (isNaturalHuman ? 1.02 : 1.06));
       utterance.volume = 1.0;
 
       let started = false;
@@ -620,7 +525,6 @@
         this.enforceFullVolume();
         this.onSpeakStart(cleanDisplay, options);
 
-        // Chrome desktop long-speech guard (skipped on iOS Safari where pause/resume can stall speech)
         if (!this.isIOS) {
           this.speechHeartbeat = setInterval(() => {
             if (this.synth && this.synth.speaking && !this.synth.paused) {
@@ -647,7 +551,6 @@
         }
         this.isSpeaking = false;
         this.currentUtterance = null;
-        // Immediately re-assert full 100% mobile Web Audio volume right after speech finishes!
         this.enforceFullVolume();
 
         if (!started && errEvent) {
@@ -670,7 +573,7 @@
         }
       };
 
-      // On iOS Safari, speak synchronously inside gesture; on Android/Desktop, short delay only after cancel
+      // Always synchronous on iOS Safari so user gesture activation is preserved!
       if (wasActive && !this.isIOS) {
         setTimeout(triggerSpeak, 35);
       } else {
@@ -680,24 +583,24 @@
       return true;
     }
 
-    speakCount(text, brisk = false) {
-      return this.speak(text, {
+    speakCount(text, brisk = false, extraOptions = {}) {
+      return this.speak(text, Object.assign({
         rate: brisk ? 1.0 : 0.94,
-        pitch: 1.04,
+        pitch: this.isIOS ? 1.0 : 1.04,
         kind: 'count'
-      });
+      }, extraOptions));
     }
 
-    // Dedicated warm, gentle, natural female delivery for every single second from 59 down to 1
-    speakWarmSecond(sec) {
+    // Warm, graceful female countdown for all last 59 seconds (59 -> 1)
+    speakWarmSecond(sec, extraOptions = {}) {
       const n = Math.max(1, Math.floor(sec));
       const isFinalTen = n <= 10;
       const spoken = isFinalTen ? `${n}!` : `${n}`;
-      return this.speak(spoken, {
+      return this.speak(spoken, Object.assign({
         rate: isFinalTen ? 0.92 : 0.98,
-        pitch: isFinalTen ? 1.06 : 1.04,
+        pitch: this.isIOS ? 1.0 : (isFinalTen ? 1.06 : 1.04),
         kind: 'warm-second'
-      });
+      }, extraOptions));
     }
 
     /* ----------------------------------------------------------------------

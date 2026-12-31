@@ -522,6 +522,7 @@ body.is-final-lock #fx-canvas {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   user-select: none;
+  cursor: pointer;
   overflow: hidden;
   transition: opacity 0.6s ease;
 }

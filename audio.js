@@ -5,12 +5,13 @@
 (function (global) {
   'use strict';
 
-  // Ranked ultra-realistic, warm, beautiful human female voices
+  // Ranked ultra-realistic, warm, beautiful human female voices (iOS + Android + Windows + macOS)
   const NEURAL_REAL_FEMALE = [
     'ava', 'emma', 'aria', 'jenny', 'sonia', 'ana', 'natasha', 'libby',
     'clara', 'michelle', 'maisie', 'neerja', 'samantha', 'zoe', 'allison',
     'serena', 'karen', 'moira', 'tessa', 'victoria', 'fiona', 'katya', 'nicky',
-    'emily', 'chloe', 'olivia', 'mia', 'sofia', 'elena', 'amara'
+    'martha', 'emily', 'chloe', 'olivia', 'mia', 'sofia', 'elena', 'amara',
+    'sfg', 'tpf', 'tpc', 'iob', 'gba', 'gbc', 'gbg'
   ];
 
   const LOCAL_FEMALE = [
@@ -18,7 +19,7 @@
     'hazel', 'susan', 'catherine', 'heera', 'veena', 'lekha', 'sangeeta', 'siri'
   ];
 
-  // Strict exclusion list — NO male or robotic voice is ever allowed
+  // Strict exclusion list — NO male or robotic voice is ever allowed (iOS + Android + Desktop)
   const MALE_OR_ROBOTIC = [
     'david', 'mark', 'george', 'guy', 'ryan', 'andrew', 'brian', 'daniel',
     'alex', 'fred', 'christopher', 'eric', 'steffan', 'roger', 'william',
@@ -27,8 +28,13 @@
     'sam', 'adam', 'ben', 'albert', 'bruce', 'ralph', 'junior', 'reed',
     'rocko', 'eddy', 'grandpa', 'paul', 'peter', 'john', 'michael',
     'kevin', 'jason', 'chris', 'matt', 'matthew', 'joseph', 'charles',
+    'aaron', 'gordon', 'rishi', 'martin', 'gbb', 'gbd', 'tpd', 'iom', 'rjs',
     'male', 'man', 'boy', 'espeak', 'robot'
   ];
+
+  // Tiny 0.25s valid silent PCM WAV (keeps both iOS & Android media playback session active at 100% volume)
+  const SILENT_WAV_URI =
+    'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
   const SPARKLE_NOTES = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 2349.32, 2637.02];
 
@@ -50,11 +56,13 @@
       this.isSpeaking = false;
       this.energy = 0;
 
-      // Screen Wake Lock state (strictly prevents mobile screen sleep while inside website)
+      // Screen Wake Lock & Cross-Platform iOS/Android Media Anchor state
+      this.isIOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent || '');
       this.wakeLock = null;
       this.wakeRequesting = false;
       this.wakeVideo = null;
       this.wakeWatchdog = null;
+      this.mediaAnchorAudio = null;
 
       // Speech synthesis — female-only real human voice at 100% full volume
       this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
@@ -81,7 +89,7 @@
       this.requestScreenWakeLock();
     }
 
-    // iOS Safari 17+ Audio Session: force full-volume foreground media playback mode
+    // iOS Safari 17+ Audio Session + Android/iOS Media Session foreground playback mode
     enablePlaybackAudioSession() {
       try {
         if ('audioSession' in navigator && navigator.audioSession) {
@@ -89,6 +97,60 @@
         }
       } catch (e) {
         // Not supported on this browser
+      }
+      try {
+        if ('mediaSession' in navigator && navigator.mediaSession) {
+          if (typeof MediaMetadata !== 'undefined') {
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: 'Happy New Year 2027 ✨',
+              artist: 'Midnight Celebration'
+            });
+          }
+          navigator.mediaSession.playbackState = 'playing';
+        }
+      } catch (e) {
+        // Ignore unsupported mediaSession
+      }
+    }
+
+    // Silent looping WAV anchor locks iOS & Android into full-volume foreground media channel
+    startMobileMediaAnchor() {
+      if (!this.inWebsite || document.hidden) return;
+      try {
+        if (!this.mediaAnchorAudio) {
+          const el = document.createElement('audio');
+          el.setAttribute('playsinline', '');
+          el.setAttribute('webkit-playsinline', '');
+          el.loop = true;
+          el.volume = 1.0;
+          el.src = SILENT_WAV_URI;
+          this.mediaAnchorAudio = el;
+        }
+        this.mediaAnchorAudio.volume = 1.0;
+        if (this.mediaAnchorAudio.paused && typeof this.mediaAnchorAudio.play === 'function') {
+          this.mediaAnchorAudio.play().catch(() => {});
+        }
+      } catch (e) {
+        // Ignore if browser blocks before first gesture
+      }
+    }
+
+    stopMobileMediaAnchor() {
+      if (this.mediaAnchorAudio) {
+        try {
+          if (typeof this.mediaAnchorAudio.pause === 'function') {
+            this.mediaAnchorAudio.pause();
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+      try {
+        if ('mediaSession' in navigator && navigator.mediaSession) {
+          navigator.mediaSession.playbackState = 'paused';
+        }
+      } catch (e) {
+        // ignore
       }
     }
 
@@ -190,6 +252,7 @@
 
     initAudioContext() {
       this.enablePlaybackAudioSession();
+      this.startMobileMediaAnchor();
       this.requestScreenWakeLock();
 
       if (this.ctx) {
@@ -268,6 +331,7 @@
     enforceFullVolume() {
       if (!this.inWebsite || !this.ctx) return;
       this.enablePlaybackAudioSession();
+      this.startMobileMediaAnchor();
       if (this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
@@ -290,6 +354,7 @@
       const handleLeave = () => {
         this.inWebsite = false;
         this.stopSpeaking();
+        this.stopMobileMediaAnchor();
         this.releaseScreenWakeLock();
         if (this.ctx && this.ctx.state === 'running') {
           this.ctx.suspend().catch(() => {});
@@ -299,6 +364,7 @@
       const handleReturn = () => {
         this.inWebsite = true;
         this.enablePlaybackAudioSession();
+        this.startMobileMediaAnchor();
         this.enforceFullVolume();
         this.requestScreenWakeLock();
       };
@@ -311,6 +377,7 @@
       window.addEventListener('pagehide', handleLeave);
       window.addEventListener('beforeunload', handleLeave);
       window.addEventListener('pageshow', handleReturn);
+      window.addEventListener('focus', handleReturn);
     }
 
     createPinkNoiseBuffer(seconds) {
@@ -553,16 +620,19 @@
         this.enforceFullVolume();
         this.onSpeakStart(cleanDisplay, options);
 
-        this.speechHeartbeat = setInterval(() => {
-          if (this.synth && this.synth.speaking && !this.synth.paused) {
-            try {
-              this.synth.pause();
-              this.synth.resume();
-            } catch (e) {
-              // ignore
+        // Chrome desktop long-speech guard (skipped on iOS Safari where pause/resume can stall speech)
+        if (!this.isIOS) {
+          this.speechHeartbeat = setInterval(() => {
+            if (this.synth && this.synth.speaking && !this.synth.paused) {
+              try {
+                this.synth.pause();
+                this.synth.resume();
+              } catch (e) {
+                // ignore
+              }
             }
-          }
-        }, 11000);
+          }, 11000);
+        }
       };
 
       utterance.onboundary = () => {
@@ -600,8 +670,9 @@
         }
       };
 
-      if (wasActive) {
-        setTimeout(triggerSpeak, 40);
+      // On iOS Safari, speak synchronously inside gesture; on Android/Desktop, short delay only after cancel
+      if (wasActive && !this.isIOS) {
+        setTimeout(triggerSpeak, 35);
       } else {
         triggerSpeak();
       }

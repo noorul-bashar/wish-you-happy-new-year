@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="rosegold">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Happy New Year 2027 ✨ Dreamy Celebration</title>
+  <meta name="description" content="A dreamy, sparkling, animated Happy New Year 2027 celebration with real female human voice, lush fireworks, floating wish lanterns, and full wide-screen final 10-minute spoken countdown." />
+  <meta property="og:title" content="Happy New Year 2027 ✨" />
+  <meta property="og:description" content="Tap to open your sparkling Happy New Year 2027 surprise with voice & fireworks!" />
+  <meta name="theme-color" content="#100514" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2316071c'/%3E%3Cpath d='M32 14c-4.5-7-16-6.5-18 2.5C12 26 24 35 32 48c8-13 20-22 18-31.5C48 7.5 36.5 7 32 14z' fill='%23ff9ec4'/%3E%3C/svg%3E" />
+
+  <!-- Dreamy Editorial Calligraphy + Modern Luxury Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,500&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Dreamy Auto-Shifting Silk Aurora Backdrop -->
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="aurora-blob blob-1"></div>
+    <div class="aurora-blob blob-2"></div>
+    <div class="aurora-blob blob-3"></div>
+    <div class="diamond-dust"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <!-- Full-Screen Animated Canvases (Fairy Dust, Bokeh, Hearts, Lanterns & Fireworks) -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- One-Tap Dreamy Welcome Veil (Tap Anywhere to Unleash Full-Volume Voice & Fireworks) -->
+  <section id="portal-overlay" class="portal-overlay" role="dialog" aria-modal="true" aria-labelledby="portal-title">
+    <div class="portal-spatial">
+      <div class="portal-pill">
+        <span class="pulse-heart" aria-hidden="true">✦</span>
+        <span id="portal-recipient-tag">A MAGICAL 2027 SURPRISE</span>
+      </div>
+
+      <div class="portal-orb-stage" aria-hidden="true">
+        <div class="portal-halo"></div>
+        <div class="portal-ring ring-1"></div>
+        <div class="portal-ring ring-2"></div>
+        <div class="portal-year-pill">
+          <span class="morph-old">2026</span>
+          <span class="morph-arrow">♥</span>
+          <span class="morph-new">2027</span>
+        </div>
+      </div>
+
+      <p class="portal-script">Happy New Year</p>
+      <h1 id="portal-title" class="portal-title">
+        Shine Bright in <span class="foil-shimmer">2027</span>
+      </h1>
+      <p id="portal-subtitle" class="portal-subtitle">
+        Tap anywhere to open your sparkling celebration with full-volume fireworks &amp; a warm New Year voice wish.
+      </p>
+
+      <button id="ignite-btn" class="btn-ignite" type="button">
+        <span class="btn-ignite-sweep" aria-hidden="true"></span>
+        <span class="btn-ignite-content">
+          <span class="btn-spark" aria-hidden="true">✨</span>
+          <span>Tap to Celebrate 2027</span>
+          <span class="btn-spark" aria-hidden="true">✨</span>
+        </span>
+      </button>
+    </div>
+  </section>
+
+  <!-- FULL WIDE-SCREEN FINAL 30-MINUTE LOCKED COUNTDOWN OVERLAY (Nothing Else Works During Countdown) -->
+  <section id="final-lock-overlay" class="final-ten-overlay hidden" role="dialog" aria-modal="true" aria-live="assertive" aria-label="Final 30-Minute Countdown to 2027">
+    <div class="final-ten-shockwave" id="final-lock-shockwave" aria-hidden="true"></div>
+
+    <div class="final-ten-content">
+      <div class="final-ten-eyebrow" id="final-lock-eyebrow">FINAL 30-MINUTE COUNTDOWN TO 2027</div>
+      <p class="final-ten-script">Almost Midnight</p>
+
+      <!-- Wide-Screen Colossal MM:SS / Single-Second Display -->
+      <div class="final-ten-display" id="final-lock-display">
+        <span class="ft-num" id="ft-mins">30</span>
+        <span class="ft-colon" id="ft-colon">:</span>
+        <span class="ft-num" id="ft-secs">00</span>
+      </div>
+
+      <div class="final-ten-caption" id="final-lock-caption">THIRTY MINUTES LEFT UNTIL 2027 ✨</div>
+
+      <!-- Wide Luminous Countdown Progress Track -->
+      <div class="final-ten-progress-wrap" aria-hidden="true">
+        <div class="final-ten-progress-fill" id="final-lock-progress-fill"></div>
+      </div>
+
+      <!-- Whisper hint shown ONLY if browser hasn't unlocked voice audio yet -->
+      <div class="final-ten-audio-hint hidden" id="final-lock-audio-hint">
+        🔊 Tap anywhere on screen to activate full-volume spoken count
+      </div>
+    </div>
+  </section>
+
+  <!-- Minimal Floating Top Bar (No Voice Picker, No Manual Color Picker) -->
+  <header class="top-bar" id="top-bar">
+    <div class="top-left">
+      <div class="brand-mark">
+        <span class="brand-star">✦</span>
+        <span class="brand-name">2027 <em>Magic</em></span>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <button id="open-share-btn" class="pill-cta-btn" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="18" cy="5" r="3"></circle>
+          <circle cx="6" cy="12" r="3"></circle>
+          <circle cx="18" cy="19" r="3"></circle>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        </svg>
+        <span>Share Link</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Cardless Full-Viewport Dreamy Celebration Stage -->
+  <main class="spatial-stage" id="main-stage">
+    <!-- Hero Celebration Block -->
+    <section class="hero-block">
+      <div class="hero-eyebrow">
+        <span class="eyebrow-line"></span>
+        <span id="personalized-eyebrow-text">WISHING YOU MAGIC &amp; JOY</span>
+        <span class="eyebrow-line"></span>
+      </div>
+
+      <h2 class="hero-script-greeting" id="hero-greeting">Happy New Year</h2>
+
+      <!-- 3D Liquid Foil 2027 Display -->
+      <div class="year-stage" id="year-stage" aria-label="2027" title="Tap 2027 for a sparkle burst">
+        <div class="year-glow-backdrop" aria-hidden="true"></div>
+        <div class="year-3d-wrapper" id="year-3d-wrapper">
+          <span class="year-digit" style="--i:0">2</span>
+          <span class="year-digit" style="--i:1">0</span>
+          <span class="year-digit" style="--i:2">2</span>
+          <span class="year-digit year-digit-hero" style="--i:3">
+            <span class="digit-old-ghost" aria-hidden="true">6</span>
+            <span class="digit-new-main">7</span>
+          </span>
+        </div>
+        <div class="year-reflection" aria-hidden="true">2027</div>
+      </div>
+
+      <!-- Clean Floating Countdown Strip (No City / Timezone Name) -->
+      <div class="countdown-ribbon" aria-label="Countdown to 2027">
+        <div class="countdown-meta">
+          <span id="countdown-label">COUNTDOWN TO 2027</span>
+        </div>
+        <div class="countdown-digits">
+          <div class="cd-unit">
+            <span class="cd-num" id="cd-days">00</span>
+            <span class="cd-tag">DAYS</span>
+          </div>
+          <span class="cd-colon">:</span>
+          <div class="cd-unit">
+            <span class="cd-num" id="cd-hours">00</span>
+            <span class="cd-tag">HRS</span>
+          </div>
+          <span class="cd-colon">:</span>
+          <div class="cd-unit">
+            <span class="cd-num" id="cd-mins">00</span>
+            <span class="cd-tag">MIN</span>
+          </div>
+          <span class="cd-colon">:</span>
+          <div class="cd-unit cd-unit-sec">
+            <span class="cd-num" id="cd-secs">00</span>
+            <span class="cd-tag">SEC</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dreamy Living Crystal Aura Orb & Floating Wish Typography (Plays Once Automatically) -->
+    <section class="voice-showcase" aria-label="Happy New Year 2027 Wish">
+      <div class="crystal-orb-shell" aria-hidden="true">
+        <canvas id="voice-orb-canvas" width="260" height="260"></canvas>
+      </div>
+
+      <p class="floating-wish-quote" id="floating-wish-quote">
+        “May 2027 bloom with endless love, soft magic, sparkling laughter, and every single dream of your heart coming true.”
+      </p>
+      <div class="wish-blossom-tag" id="wish-blossom-tag">✦ TAP THE SKY FOR HEART &amp; STAR FIREWORKS ✦</div>
+    </section>
+  </main>
+
+  <!-- Thumb-Friendly Mobile Bottom Celebration Bar (No Repeat Voice Button) -->
+  <nav class="floating-dock" id="floating-dock" aria-label="Celebration Actions">
+    <button id="finale-countdown-btn" class="dock-btn dock-btn-primary" type="button">
+      <span class="dock-emoji" aria-hidden="true">✨</span>
+      <span>10-Sec Finale</span>
+    </button>
+
+    <button id="mega-barrage-btn" class="dock-btn" type="button">
+      <span class="dock-emoji" aria-hidden="true">💖</span>
+      <span>Heart Show</span>
+    </button>
+
+    <button id="confetti-btn" class="dock-btn" type="button">
+      <span class="dock-emoji" aria-hidden="true">🥂</span>
+      <span>Sparkles</span>
+    </button>
+
+    <button id="quick-lantern-btn" class="dock-btn" type="button">
+      <span class="dock-emoji" aria-hidden="true">🏮</span>
+      <span id="lantern-dock-label">Make a Wish</span>
+    </button>
+  </nav>
+
+  <!-- Slide-Up Sheet: Share Personalized 2027 Link -->
+  <div id="share-modal" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">SHARE THE 2027 MAGIC</span>
+          <h3 id="share-modal-title" class="sheet-title">Send a Personal 2027 Link</h3>
+        </div>
+        <button id="close-share-modal" class="sheet-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <p class="sheet-desc">
+        Create a personal link — when opened, the automatic female voice will warmly greet them by name with full-volume fireworks!
+      </p>
+
+      <div class="sheet-body">
+        <label class="field-group">
+          <span>Her / Recipient's Name</span>
+          <input id="share-to-input" class="sheet-input" type="text" maxlength="40" placeholder="e.g., Sarah, Aisha, Bestie, Mom" />
+        </label>
+        <label class="field-group">
+          <span>Your Name</span>
+          <input id="share-from-input" class="sheet-input" type="text" maxlength="40" placeholder="e.g., Noor" />
+        </label>
+        <label class="field-group">
+          <span>Sweet 2027 Wish (Optional)</span>
+          <textarea id="share-msg-input" class="sheet-input" rows="2" maxlength="160" placeholder="Wishing you a sparkling, magical 2027 filled with endless love and joy!"></textarea>
+        </label>
+
+        <div class="share-link-row">
+          <input id="generated-link-output" class="sheet-input mono-input" type="text" readonly />
+          <button id="copy-link-btn" class="btn-copy" type="button">Copy</button>
+        </div>
+
+        <div class="sheet-actions">
+          <button id="apply-preview-btn" class="btn-sheet-ghost" type="button">Preview Here</button>
+          <button id="native-share-btn" class="btn-sheet-primary" type="button">Share Link ✨</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Deferred Classic Scripts -->
+  <script defer src="audio.js"></script>
+  <script defer src="fireworks.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>

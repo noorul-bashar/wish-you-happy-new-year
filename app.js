@@ -61,7 +61,6 @@
     ftColon: $('ft-colon'),
     ftSecs: $('ft-secs'),
     finalLockCaption: $('final-lock-caption'),
-    finalLockProgressFill: $('final-lock-progress-fill'),
     finalLockAudioHint: $('final-lock-audio-hint'),
 
     openShareBtn: $('open-share-btn'),
@@ -363,16 +362,14 @@
     const minWord = mins === 1 ? 'minute' : 'minutes';
     const secWord = secs === 1 ? 'second' : 'seconds';
     if (secs === 0) {
-      if (mins === 1) return 'One minute left! Let us count the final fifty-nine seconds together!';
-      return `${mins} ${minWord} left until twenty twenty-seven!`;
+      if (mins === 1) return 'One minute left in twenty twenty-seven! Let us count the final fifty-nine seconds together!';
+      return `${mins} ${minWord} left in twenty twenty-seven!`;
     }
-    return `${mins} ${minWord} and ${secs} ${secWord} left!`;
+    return `${mins} ${minWord} and ${secs} ${secWord} left in twenty twenty-seven!`;
   }
 
-  function renderWideScreenCount(totalSec, maxSpan = FINAL_LOCK_SECONDS, speakNow = true) {
+  function renderWideScreenCount(totalSec, _maxSpan = FINAL_LOCK_SECONDS, speakNow = true) {
     const clamped = Math.max(0, Math.ceil(totalSec));
-    const progressPct = Math.min(100, Math.max(0, ((maxSpan - clamped) / maxSpan) * 100));
-    dom.finalLockProgressFill.style.width = `${progressPct.toFixed(1)}%`;
 
     if (clamped >= 60) {
       const mins = Math.floor(clamped / 60);
@@ -386,8 +383,8 @@
       dom.ftSecs.textContent = pad2(secs);
       dom.finalLockEyebrow.textContent = 'FINAL 30-MINUTE COUNTDOWN TO 2027';
       dom.finalLockCaption.textContent = secs > 0
-        ? `${mins} ${minWord} ${pad2(secs)} ${secWord} UNTIL 2027 ✨`
-        : `${mins} ${minWord} UNTIL 2027 ✨`;
+        ? `${mins} ${minWord} ${pad2(secs)} ${secWord} LEFT IN 2027 ✨`
+        : `${mins} ${minWord} LEFT IN 2027 ✨`;
 
       if (speakNow) {
         audio.playCountdownTick(clamped === 60);
@@ -462,7 +459,6 @@
     dom.ftSecs.textContent = '2027!';
     dom.finalLockEyebrow.textContent = '✨ WELCOME TO THE NEW YEAR ✨';
     dom.finalLockCaption.textContent = 'HAPPY NEW YEAR 2027 💖';
-    dom.finalLockProgressFill.style.width = '100%';
     popLockNumbers();
     pulseLockShockwave();
 

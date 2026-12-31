@@ -36,17 +36,25 @@
     constructor(callbacks = {}) {
       this.ctx = null;
       this.masterGain = null;
+      this.makeupGain = null;
       this.limiter = null;
       this.musicGain = null;
       this.sfxGain = null;
       this.reverbNode = null;
       this.reverbSend = null;
+      this.carrierOsc = null;
       this.pinkNoiseBuffer = null;
 
       this.enabled = false;
       this.inWebsite = true;
       this.isSpeaking = false;
       this.energy = 0;
+
+      // Screen Wake Lock state (strictly prevents mobile screen sleep while inside website)
+      this.wakeLock = null;
+      this.wakeRequesting = false;
+      this.wakeVideo = null;
+      this.wakeWatchdog = null;
 
       // Speech synthesis — female-only real human voice at 100% full volume
       this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
@@ -69,9 +77,121 @@
 
       this.initVoices();
       this.bindMobileLifecycle();
+      this.enablePlaybackAudioSession();
+      this.requestScreenWakeLock();
+    }
+
+    // iOS Safari 17+ Audio Session: force full-volume foreground media playback mode
+    enablePlaybackAudioSession() {
+      try {
+        if ('audioSession' in navigator && navigator.audioSession) {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch (e) {
+        // Not supported on this browser
+      }
+    }
+
+    // Strictly keep mobile & desktop screen awake while user is inside the website
+    async requestScreenWakeLock() {
+      if (!this.inWebsite || document.hidden) return false;
+      if (this.wakeLock && !this.wakeLock.released) return true;
+      if (this.wakeRequesting) return true;
+      let acquired = false;
+
+      if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+        this.wakeRequesting = true;
+        try {
+          this.wakeLock = await navigator.wakeLock.request('screen');
+          this.wakeLock.addEventListener('release', () => {
+            if (this.inWebsite && !document.hidden) {
+              setTimeout(() => this.requestScreenWakeLock(), 300);
+            }
+          });
+          acquired = true;
+        } catch (e) {
+          // Will retry on first touch gesture or fallback below
+        } finally {
+          this.wakeRequesting = false;
+        }
+      }
+
+      // Fallback screen-keep-awake stream for older mobile browsers without navigator.wakeLock
+      if (!acquired) {
+        this.startWakeVideoFallback();
+      }
+
+      if (!this.wakeWatchdog) {
+        this.wakeWatchdog = setInterval(() => {
+          if (!this.inWebsite || document.hidden) return;
+          if (!this.wakeLock || this.wakeLock.released) {
+            this.requestScreenWakeLock();
+          }
+        }, 12000);
+      }
+
+      return acquired;
+    }
+
+    startWakeVideoFallback() {
+      try {
+        if (this.wakeVideo) {
+          if (this.wakeVideo.paused && typeof this.wakeVideo.play === 'function') {
+            this.wakeVideo.play().catch(() => {});
+          }
+          return;
+        }
+        const bgCanvas = document.getElementById('bg-canvas');
+        if (!bgCanvas || typeof bgCanvas.captureStream !== 'function') return;
+
+        const video = document.createElement('video');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('muted', '');
+        video.setAttribute('autoplay', '');
+        video.muted = true;
+        video.playsInline = true;
+        video.loop = true;
+        video.style.position = 'fixed';
+        video.style.width = '1px';
+        video.style.height = '1px';
+        video.style.opacity = '0.001';
+        video.style.pointerEvents = 'none';
+        video.style.zIndex = '-1';
+        video.srcObject = bgCanvas.captureStream(1);
+        if (document.body && typeof document.body.appendChild === 'function') {
+          document.body.appendChild(video);
+        }
+        this.wakeVideo = video;
+        if (typeof video.play === 'function') {
+          video.play().catch(() => {});
+        }
+      } catch (e) {
+        // Ignore if captureStream unsupported
+      }
+    }
+
+    releaseScreenWakeLock() {
+      if (this.wakeLock && !this.wakeLock.released) {
+        try {
+          this.wakeLock.release().catch(() => {});
+        } catch (e) {
+          // ignore
+        }
+      }
+      this.wakeLock = null;
+      if (this.wakeVideo) {
+        try {
+          if (typeof this.wakeVideo.pause === 'function') this.wakeVideo.pause();
+        } catch (e) {
+          // ignore
+        }
+      }
     }
 
     initAudioContext() {
+      this.enablePlaybackAudioSession();
+      this.requestScreenWakeLock();
+
       if (this.ctx) {
         this.enforceFullVolume();
         return true;
@@ -90,34 +210,48 @@
           }
         };
 
-        // Transparent peak limiter at -1.5dB so 100% full mobile volume stays loud & crystal-clear
+        // Loud, rich mobile makeup gain feeding a clean brickwall peak limiter (-1dB)
+        this.makeupGain = this.ctx.createGain();
+        this.makeupGain.gain.value = 1.35;
+
         this.limiter = this.ctx.createDynamicsCompressor();
-        this.limiter.threshold.value = -1.5;
-        this.limiter.knee.value = 4;
-        this.limiter.ratio.value = 14;
-        this.limiter.attack.value = 0.002;
-        this.limiter.release.value = 0.12;
+        this.limiter.threshold.value = -1.0;
+        this.limiter.knee.value = 3;
+        this.limiter.ratio.value = 16;
+        this.limiter.attack.value = 0.001;
+        this.limiter.release.value = 0.1;
 
         // 100% FULL VOLUME EVERYWHERE — never lowered, never ducked, never slowed
         this.masterGain = this.ctx.createGain();
         this.masterGain.gain.value = 1.0;
+        this.makeupGain.connect(this.limiter);
         this.limiter.connect(this.masterGain);
         this.masterGain.connect(this.ctx.destination);
 
         this.musicGain = this.ctx.createGain();
         this.musicGain.gain.value = 1.0;
-        this.musicGain.connect(this.limiter);
+        this.musicGain.connect(this.makeupGain);
 
         this.sfxGain = this.ctx.createGain();
         this.sfxGain.gain.value = 1.0;
-        this.sfxGain.connect(this.limiter);
+        this.sfxGain.connect(this.makeupGain);
 
         // Night-sky concert reverb
         this.reverbNode = this.createNightSkyReverb(2.1, 2.6);
         this.reverbSend = this.ctx.createGain();
         this.reverbSend.gain.value = 0.48;
         this.reverbSend.connect(this.reverbNode);
-        this.reverbNode.connect(this.limiter);
+        this.reverbNode.connect(this.makeupGain);
+
+        // Sub-audible continuous carrier keeps mobile DAC permanently awake at full volume
+        this.carrierOsc = this.ctx.createOscillator();
+        this.carrierOsc.type = 'sine';
+        this.carrierOsc.frequency.value = 1;
+        const carrierGain = this.ctx.createGain();
+        carrierGain.gain.value = 0.0001;
+        this.carrierOsc.connect(carrierGain);
+        carrierGain.connect(this.masterGain);
+        this.carrierOsc.start();
 
         this.pinkNoiseBuffer = this.createPinkNoiseBuffer(2.2);
         this.enabled = true;
@@ -133,10 +267,12 @@
 
     enforceFullVolume() {
       if (!this.inWebsite || !this.ctx) return;
+      this.enablePlaybackAudioSession();
       if (this.ctx.state !== 'running') {
         this.ctx.resume().catch(() => {});
       }
       if (this.masterGain) this.masterGain.gain.value = 1.0;
+      if (this.makeupGain) this.makeupGain.gain.value = 1.35;
       if (this.musicGain) this.musicGain.gain.value = 1.0;
       if (this.sfxGain) this.sfxGain.gain.value = 1.0;
     }
@@ -147,13 +283,14 @@
       this.volumeWatchdog = setInterval(() => {
         if (!this.inWebsite || !this.ctx) return;
         this.enforceFullVolume();
-      }, 1500);
+      }, 1000);
     }
 
     bindMobileLifecycle() {
       const handleLeave = () => {
         this.inWebsite = false;
         this.stopSpeaking();
+        this.releaseScreenWakeLock();
         if (this.ctx && this.ctx.state === 'running') {
           this.ctx.suspend().catch(() => {});
         }
@@ -161,7 +298,9 @@
 
       const handleReturn = () => {
         this.inWebsite = true;
+        this.enablePlaybackAudioSession();
         this.enforceFullVolume();
+        this.requestScreenWakeLock();
       };
 
       document.addEventListener('visibilitychange', () => {

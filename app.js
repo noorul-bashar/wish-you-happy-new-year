@@ -603,9 +603,11 @@
      ------------------------------------------------------------------------ */
 
   function bindUI() {
-    // Mobile & Desktop: keep 100% full audio active on any touch/click while inside the website (NEVER replays greeting once spoken!)
+    // Mobile & Desktop: keep 100% full audio AND strict Screen Wake Lock active on any touch while inside the website
     const keepMobileAudioFull = () => {
+      audio.requestScreenWakeLock();
       if (state.entered || state.finalLocked) {
+        audio.initAudioContext();
         audio.enforceFullVolume();
       }
       // If auto-start on load was blocked by browser autoplay before user tapped, speak greeting EXACTLY ONCE now
@@ -613,6 +615,7 @@
         speakGreetingOnce(false);
       }
     };
+    window.addEventListener('touchstart', keepMobileAudioFull, { passive: true });
     window.addEventListener('touchend', keepMobileAudioFull, { passive: true });
     window.addEventListener('pointerdown', keepMobileAudioFull, { passive: true });
 
@@ -623,10 +626,11 @@
       igniteFullVolumeExperience();
     });
 
-    // During final 30-min lock: absorb all taps & ONLY unlock full-volume countdown audio if needed
+    // During final 30-min lock: absorb all taps & ONLY unlock full-volume countdown audio + Screen Wake Lock
     const unlockFinalLockAudio = (e) => {
       if (e && e.cancelable) e.preventDefault();
       if (e) e.stopPropagation();
+      audio.requestScreenWakeLock();
       if (!state.audioUnlocked || !state.speechStartedOnce) {
         state.audioUnlocked = true;
         dom.finalLockAudioHint.classList.add('hidden');

@@ -24,7 +24,7 @@
   --aurora-a: rgba(255, 118, 179, 0.32);
   --aurora-b: rgba(196, 128, 255, 0.28);
   --aurora-c: rgba(255, 206, 134, 0.24);
-  --year-gradient: linear-gradient(135deg, #fff5fa 0%, #ffc2dd 22%, #ff86b8 48%, #ffe5a8 74%, #ffb0d4 100%);
+  --year-gradient: linear-gradient(90deg, #fff5fa 0%, #ffc2dd 25%, #ff86b8 50%, #ffe5a8 75%, #fff5fa 100%);
   --btn-gradient: linear-gradient(135deg, #ffd1e6 0%, #ff86b8 50%, #ffc985 100%);
   --btn-text: #220614;
 
@@ -49,7 +49,7 @@ html[data-theme="lavender"] {
   --aurora-a: rgba(179, 116, 255, 0.34);
   --aurora-b: rgba(244, 114, 182, 0.28);
   --aurora-c: rgba(125, 211, 252, 0.24);
-  --year-gradient: linear-gradient(135deg, #ffffff 0%, #e7ccff 25%, #c084fc 50%, #f9a8d4 78%, #d8b4fe 100%);
+  --year-gradient: linear-gradient(90deg, #ffffff 0%, #e7ccff 25%, #c084fc 50%, #f9a8d4 75%, #ffffff 100%);
   --btn-gradient: linear-gradient(135deg, #e9d5ff 0%, #c084fc 50%, #f472b6 100%);
   --btn-text: #180628;
 }
@@ -68,7 +68,7 @@ html[data-theme="champagne"] {
   --aurora-a: rgba(255, 198, 108, 0.3);
   --aurora-b: rgba(244, 114, 182, 0.24);
   --aurora-c: rgba(255, 232, 182, 0.22);
-  --year-gradient: linear-gradient(135deg, #fffdf7 0%, #ffe6a8 25%, #ffb870 52%, #ffd1e6 78%, #f8c468 100%);
+  --year-gradient: linear-gradient(90deg, #fffdf7 0%, #ffe6a8 25%, #ffb870 50%, #ffd1e6 75%, #fffdf7 100%);
   --btn-gradient: linear-gradient(135deg, #fff0c2 0%, #ffc46b 52%, #ff9ebb 100%);
   --btn-text: #211005;
 }
@@ -87,7 +87,7 @@ html[data-theme="peachsilk"] {
   --aurora-a: rgba(255, 144, 114, 0.32);
   --aurora-b: rgba(251, 113, 133, 0.28);
   --aurora-c: rgba(253, 224, 141, 0.24);
-  --year-gradient: linear-gradient(135deg, #fff5f0 0%, #ffd0b8 24%, #ff859d 52%, #ffe399 78%, #ffb299 100%);
+  --year-gradient: linear-gradient(90deg, #fff5f0 0%, #ffd0b8 25%, #ff859d 50%, #ffe399 75%, #fff5f0 100%);
   --btn-gradient: linear-gradient(135deg, #ffd8c2 0%, #ff8a9e 52%, #ffd17a 100%);
   --btn-text: #26080f;
 }
@@ -106,7 +106,7 @@ html[data-theme="aurorablossom"] {
   --aurora-a: rgba(56, 219, 248, 0.28);
   --aurora-b: rgba(244, 114, 182, 0.3);
   --aurora-c: rgba(192, 132, 252, 0.26);
-  --year-gradient: linear-gradient(135deg, #ffffff 0%, #b8f6ff 25%, #f9a8d4 54%, #e9d5ff 78%, #7dd3fc 100%);
+  --year-gradient: linear-gradient(90deg, #ffffff 0%, #b8f6ff 25%, #f9a8d4 50%, #e9d5ff 75%, #ffffff 100%);
   --btn-gradient: linear-gradient(135deg, #c2f8ff 0%, #f49ac2 52%, #d8b4fe 100%);
   --btn-text: #0b1026;
 }
@@ -507,14 +507,17 @@ body.is-final-lock #fx-canvas {
 .final-ten-overlay {
   position: fixed;
   inset: 0;
-  width: 100vw;
+  width: 100%;
   height: 100dvh;
   z-index: 200;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: max(20px, env(safe-area-inset-top)) clamp(16px, 5vw, 60px) max(24px, env(safe-area-inset-bottom));
+  padding:
+    max(16px, env(safe-area-inset-top))
+    clamp(14px, 4.5vw, 48px)
+    max(18px, env(safe-area-inset-bottom));
   background: radial-gradient(circle at 50% 45%, rgba(34, 8, 42, 0.52) 0%, rgba(7, 2, 12, 0.84) 85%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -525,8 +528,8 @@ body.is-final-lock #fx-canvas {
 
 .final-ten-shockwave {
   position: absolute;
-  width: min(76vw, 440px);
-  height: min(76vw, 440px);
+  width: min(68vw, 68dvh, 420px);
+  height: min(68vw, 68dvh, 420px);
   border-radius: 50%;
   border: 2.5px solid var(--accent-1);
   box-shadow: 0 0 70px var(--glow-main), inset 0 0 50px var(--glow-main);
@@ -540,43 +543,45 @@ body.is-final-lock #fx-canvas {
 
 @keyframes shockwavePulse {
   0% { transform: scale(0.42); opacity: 0.95; }
-  100% { transform: scale(2.35); opacity: 0; }
+  100% { transform: scale(2.25); opacity: 0; }
 }
 
 .final-ten-content {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1080px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
+  gap: clamp(4px, 1.4dvh, 14px);
 }
 
 .final-ten-eyebrow {
   display: inline-flex;
   align-items: center;
-  padding: 7px 20px;
+  justify-content: center;
+  max-width: 94%;
+  padding: clamp(5px, 1.1dvh, 8px) clamp(12px, 3.2vw, 22px);
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid var(--border-glow);
-  font-size: clamp(0.68rem, 2vw, 0.9rem);
+  font-size: clamp(0.58rem, min(2.4vw, 2.2dvh), 0.88rem);
   font-weight: 700;
-  letter-spacing: 0.28em;
+  letter-spacing: clamp(0.12em, 0.5vw, 0.26em);
   text-transform: uppercase;
   color: var(--accent-3);
-  margin-bottom: 6px;
   box-shadow: 0 0 26px -6px var(--glow-main);
 }
 
 .final-ten-script {
   font-family: var(--font-script);
-  font-size: clamp(2.1rem, 7.5vw, 4.4rem);
+  font-size: clamp(1.8rem, min(8vw, 8.5dvh), 4.2rem);
   color: var(--accent-1);
-  line-height: 1.05;
+  line-height: 1.08;
   text-shadow: 0 0 28px var(--glow-main);
-  margin-bottom: 4px;
 }
 
 .final-ten-display {
@@ -584,60 +589,63 @@ body.is-final-lock #fx-canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(4px, 1.8vw, 24px);
-  line-height: 0.94;
+  gap: clamp(4px, 1.5vw, 18px);
+  line-height: 0.96;
+  padding: clamp(2px, 1dvh, 10px) 0;
 }
 
 .ft-num,
 .ft-colon {
-  font-family: var(--font-display);
-  font-size: clamp(4.8rem, 23vw, 18.5rem);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(3.6rem, min(21vw, 31dvh), 14.5rem);
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
   background: var(--year-gradient);
-  background-size: 240% 240%;
+  background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 12px 34px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 42px var(--glow-main));
-  animation: shimmerFlow 4s linear infinite;
+  filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.56)) drop-shadow(0 0 34px var(--glow-main));
+  animation: shimmerFlow 5s linear infinite;
 }
 
 .ft-colon {
-  opacity: 0.82;
-  transform: translateY(-4%);
+  opacity: 0.85;
+  transform: translateY(-5%);
 }
 
-/* Final 60-Second Colossal Single Number Mode */
+/* Final 59-Second Warm Colossal Single Number Mode */
 .final-ten-display.single-mode .ft-num {
-  font-size: clamp(6.8rem, 32vw, 22rem);
+  font-size: clamp(5.2rem, min(34vw, 40dvh), 18rem);
 }
 
 .final-ten-display.pop {
-  animation: countdownPop 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: countdownPop 0.68s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes countdownPop {
-  0% { transform: scale(0.76); opacity: 0.4; }
-  40% { transform: scale(1.09); opacity: 1; }
+  0% { transform: scale(0.84); opacity: 0.55; }
+  40% { transform: scale(1.06); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
 }
 
 .final-ten-caption {
-  margin-top: clamp(10px, 2.2vh, 22px);
+  max-width: 94%;
   font-family: var(--font-serif);
-  font-size: clamp(0.95rem, 3.2vw, 1.65rem);
+  font-size: clamp(0.76rem, min(3.2vw, 3dvh), 1.5rem);
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: clamp(0.08em, 0.45vw, 0.2em);
   text-transform: uppercase;
   color: var(--accent-3);
+  line-height: 1.35;
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.75), 0 0 22px var(--glow-main);
 }
 
 .final-ten-progress-wrap {
-  width: min(86vw, 760px);
-  height: 8px;
-  margin-top: clamp(18px, 3.5vh, 34px);
+  width: min(86vw, 680px);
+  height: clamp(6px, 1dvh, 8px);
+  margin-top: clamp(4px, 1.5dvh, 14px);
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 224, 240, 0.2);
@@ -655,14 +663,16 @@ body.is-final-lock #fx-canvas {
 }
 
 .final-ten-audio-hint {
-  margin-top: 18px;
-  padding: 9px 20px;
+  margin-top: clamp(4px, 1.5dvh, 14px);
+  max-width: 92%;
+  padding: clamp(7px, 1.4dvh, 10px) clamp(14px, 3.6vw, 22px);
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid var(--border-glow);
   color: var(--accent-3);
-  font-size: 0.84rem;
+  font-size: clamp(0.72rem, min(2.8vw, 2.4dvh), 0.88rem);
   font-weight: 600;
+  line-height: 1.35;
   animation: pulseBeat 1.6s ease-in-out infinite;
 }
 
@@ -881,13 +891,14 @@ body.is-voice-active .year-glow-backdrop {
 .year-digit {
   position: relative;
   display: inline-block;
-  font-family: var(--font-display);
-  font-size: clamp(4.8rem, 23vw, 11.6rem);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(4.2rem, min(22vw, 19dvh), 11.2rem);
   font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.04em;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
   background: var(--year-gradient);
-  background-size: 240% 240%;
+  background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1004,8 +1015,9 @@ body.is-voice-active .year-glow-backdrop {
 }
 
 .cd-num {
-  font-family: var(--font-display);
-  font-size: clamp(1.3rem, 5.2vw, 2.15rem);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.25rem, 5.2vw, 2.15rem);
   font-weight: 800;
   line-height: 1;
   color: var(--text-primary);
@@ -1437,10 +1449,73 @@ select.sheet-input option {
   .pill-cta-btn {
     padding: 0 10px;
   }
+  .spatial-stage {
+    gap: 14px;
+    padding:
+      calc(58px + env(safe-area-inset-top))
+      12px
+      calc(84px + env(safe-area-inset-bottom));
+  }
+  .portal-orb-stage {
+    width: 136px;
+    height: 136px;
+    margin-bottom: 12px;
+  }
+  .countdown-ribbon {
+    width: 100%;
+    max-width: 340px;
+    padding: 8px 10px;
+  }
+  .cd-unit {
+    min-width: 44px;
+  }
+  #voice-orb-canvas {
+    width: 118px;
+    height: 118px;
+  }
+  .floating-dock {
+    width: calc(100vw - 16px);
+    justify-content: space-between;
+    gap: 4px;
+    padding: 5px;
+  }
   .dock-btn {
-    padding: 0 11px;
-    font-size: 0.76rem;
+    flex: 1 1 auto;
+    padding: 0 8px;
+    font-size: 0.72rem;
     min-height: 40px;
+    gap: 4px;
+  }
+}
+
+/* Short Landscape Phones & Small Heights */
+@media (max-height: 520px) {
+  .final-ten-content {
+    gap: 4px;
+  }
+  .final-ten-script {
+    font-size: clamp(1.3rem, 5.5dvh, 2.2rem);
+  }
+  .ft-num,
+  .ft-colon {
+    font-size: clamp(3rem, min(18vw, 34dvh), 8rem);
+  }
+  .final-ten-display.single-mode .ft-num {
+    font-size: clamp(4.2rem, min(26vw, 44dvh), 10.5rem);
+  }
+  .final-ten-progress-wrap {
+    margin-top: 6px;
+  }
+  .final-ten-audio-hint {
+    margin-top: 6px;
+    padding: 5px 14px;
+  }
+  .year-reflection {
+    display: none;
+  }
+  #voice-orb-canvas {
+    width: 96px;
+    height: 96px;
   }
 }
 

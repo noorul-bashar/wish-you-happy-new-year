@@ -472,9 +472,21 @@
 
     speakCount(text, brisk = false) {
       return this.speak(text, {
-        rate: brisk ? 1.08 : 0.96,
-        pitch: 1.03,
+        rate: brisk ? 1.0 : 0.94,
+        pitch: 1.04,
         kind: 'count'
+      });
+    }
+
+    // Dedicated warm, gentle, natural female delivery for every single second from 59 down to 1
+    speakWarmSecond(sec) {
+      const n = Math.max(1, Math.floor(sec));
+      const isFinalTen = n <= 10;
+      const spoken = isFinalTen ? `${n}!` : `${n}`;
+      return this.speak(spoken, {
+        rate: isFinalTen ? 0.92 : 0.98,
+        pitch: isFinalTen ? 1.06 : 1.04,
+        kind: 'warm-second'
       });
     }
 

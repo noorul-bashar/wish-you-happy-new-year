@@ -355,17 +355,18 @@
   }
 
   function formatSpokenCountdownPhrase(totalSec) {
-    if (totalSec <= 60) {
+    if (totalSec <= 59) {
       return `${totalSec}`;
     }
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
     const minWord = mins === 1 ? 'minute' : 'minutes';
+    const secWord = secs === 1 ? 'second' : 'seconds';
     if (secs === 0) {
-      if (mins === 1) return 'One minute left! Get ready for twenty twenty-seven!';
+      if (mins === 1) return 'One minute left! Let us count the final fifty-nine seconds together!';
       return `${mins} ${minWord} left until twenty twenty-seven!`;
     }
-    return `${mins} ${minWord} and ${secs} seconds left!`;
+    return `${mins} ${minWord} and ${secs} ${secWord} left!`;
   }
 
   function renderWideScreenCount(totalSec, maxSpan = FINAL_LOCK_SECONDS, speakNow = true) {
@@ -373,20 +374,23 @@
     const progressPct = Math.min(100, Math.max(0, ((maxSpan - clamped) / maxSpan) * 100));
     dom.finalLockProgressFill.style.width = `${progressPct.toFixed(1)}%`;
 
-    if (clamped > 60) {
+    if (clamped >= 60) {
       const mins = Math.floor(clamped / 60);
       const secs = clamped % 60;
+      const minWord = mins === 1 ? 'MINUTE' : 'MINUTES';
+      const secWord = secs === 1 ? 'SECOND' : 'SECONDS';
       dom.finalLockDisplay.classList.remove('single-mode');
       dom.ftMins.classList.remove('hidden');
       dom.ftColon.classList.remove('hidden');
       dom.ftMins.textContent = pad2(mins);
       dom.ftSecs.textContent = pad2(secs);
       dom.finalLockEyebrow.textContent = 'FINAL 30-MINUTE COUNTDOWN TO 2027';
-      dom.finalLockCaption.textContent = `${mins} ${mins === 1 ? 'MINUTE' : 'MINUTES'} ${secs > 0 ? `${pad2(secs)} SECONDS ` : ''}UNTIL 2027 ✨`;
+      dom.finalLockCaption.textContent = secs > 0
+        ? `${mins} ${minWord} ${pad2(secs)} ${secWord} UNTIL 2027 ✨`
+        : `${mins} ${minWord} UNTIL 2027 ✨`;
 
       if (speakNow) {
-        audio.playCountdownTick(false);
-        // Speak on entry, every 30s during 30:00–10:01, and every 15s during 10:00–01:01
+        audio.playCountdownTick(clamped === 60);
         const inFinalTen = clamped <= 600;
         const shouldSpeak =
           !state.finalLockAnnouncedEntry ||
@@ -406,15 +410,25 @@
         }
       }
     } else if (clamped >= 1) {
-      // Final 60 seconds: Giant wide-screen single number — speaks EVERY SECOND aloud!
+      // LAST 59 SECONDS (59 -> 1): Warm, graceful female voice counts EVERY SINGLE SECOND!
       dom.finalLockDisplay.classList.add('single-mode');
       dom.ftMins.classList.add('hidden');
       dom.ftColon.classList.add('hidden');
       dom.ftSecs.textContent = String(clamped);
-      dom.finalLockEyebrow.textContent = clamped <= 10 ? 'SECONDS TO 2027 ✨' : 'FINAL MINUTE TO 2027';
-      dom.finalLockCaption.textContent = clamped <= 10
-        ? 'COUNT WITH ME INTO 2027 💖'
-        : 'FINAL MINUTE · GET READY TO CELEBRATE ✨';
+
+      if (clamped <= 10) {
+        dom.finalLockEyebrow.textContent = 'FINAL SECONDS TO 2027 💖';
+        dom.finalLockCaption.textContent = 'COUNT WARMLY WITH ME INTO 2027 ✨';
+      } else if (clamped <= 19) {
+        dom.finalLockEyebrow.textContent = 'FINAL MINUTE TO 2027 ✨';
+        dom.finalLockCaption.textContent = 'GET READY TO SHINE IN 2027 💖';
+      } else if (clamped <= 39) {
+        dom.finalLockEyebrow.textContent = 'FINAL MINUTE TO 2027 ✨';
+        dom.finalLockCaption.textContent = 'FEEL THE WARMTH · ALMOST 2027 ✨';
+      } else {
+        dom.finalLockEyebrow.textContent = 'FINAL 59 SECONDS TO 2027 💖';
+        dom.finalLockCaption.textContent = 'HOLD YOUR SWEETEST WISH CLOSE ✨';
+      }
 
       if (speakNow) {
         popLockNumbers();
@@ -426,11 +440,17 @@
             window.innerHeight * 0.22,
             { type: clamped % 2 === 0 ? 'heart' : 'star', power: 1.2 }
           );
-          audio.speakCount(`${clamped}!`, false);
         } else {
           audio.playCountdownTick(true);
-          audio.speakCount(`${clamped}`, true);
+          if (clamped % 10 === 0) {
+            engine.launchRocket(window.innerWidth * 0.5, window.innerHeight * 0.24, {
+              type: 'heart',
+              power: 1.1
+            });
+          }
         }
+        // Speak every single second from 59 down to 1 warmly!
+        audio.speakWarmSecond(clamped);
       }
     }
   }
@@ -608,19 +628,28 @@
     });
 
     // During final 30-min lock: absorb all taps & ONLY unlock full-volume countdown audio if needed
-    dom.finalLockOverlay.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
+    const unlockFinalLockAudio = (e) => {
+      if (e && e.cancelable) e.preventDefault();
+      if (e) e.stopPropagation();
       if (!state.audioUnlocked || !state.speechStartedOnce) {
         state.audioUnlocked = true;
         dom.finalLockAudioHint.classList.add('hidden');
         audio.initAudioContext();
         audio.startAmbientSparkleLoop();
+        audio.playLanternChime();
         if (lastCountdownTotalSec > 0 && lastCountdownTotalSec <= FINAL_LOCK_SECONDS) {
-          audio.speakCount(formatSpokenCountdownPhrase(lastCountdownTotalSec), lastCountdownTotalSec <= 60 && lastCountdownTotalSec > 10);
+          if (lastCountdownTotalSec <= 59) {
+            audio.speakWarmSecond(lastCountdownTotalSec);
+          } else {
+            audio.speakCount(formatSpokenCountdownPhrase(lastCountdownTotalSec), false);
+          }
         }
+      } else {
+        audio.enforceFullVolume();
       }
-    });
+    };
+    dom.finalLockOverlay.addEventListener('click', unlockFinalLockAudio);
+    dom.finalLockOverlay.addEventListener('touchend', unlockFinalLockAudio, { passive: false });
 
     // Subtle 3D tilt on Hero 2027
     window.addEventListener('pointermove', (e) => {

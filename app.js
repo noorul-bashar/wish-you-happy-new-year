@@ -28,9 +28,6 @@
   ];
 
   const state = {
-    to: '',
-    from: '',
-    msg: '',
     themeIndex: 0,
     theme: AUTO_THEMES[0],
     lanternCount: 0,
@@ -87,16 +84,6 @@
     confettiBtn: $('confetti-btn'),
     quickLanternBtn: $('quick-lantern-btn'),
     lanternDockLabel: $('lantern-dock-label'),
-
-    shareModal: $('share-modal'),
-    closeShareModal: $('close-share-modal'),
-    shareToInput: $('share-to-input'),
-    shareFromInput: $('share-from-input'),
-    shareMsgInput: $('share-msg-input'),
-    generatedLinkOutput: $('generated-link-output'),
-    copyLinkBtn: $('copy-link-btn'),
-    applyPreviewBtn: $('apply-preview-btn'),
-    nativeShareBtn: $('native-share-btn'),
 
     toast: $('toast')
   };
@@ -164,16 +151,6 @@
      ------------------------------------------------------------------------ */
 
   function buildGreetingText() {
-    const to = state.to.trim();
-    const from = state.from.trim();
-    const msg = state.msg.trim();
-
-    if (to || from || msg) {
-      const namePart = to ? `, ${to}` : '';
-      const fromPart = from ? `${from} sends you this loving wish: ` : '';
-      const body = msg || 'Wishing you the most magical, sparkling 2027 filled with endless love, glowing happiness, and every dream coming true!';
-      return `Happy New Year 2027${namePart}! ${fromPart}${body}`;
-    }
     return DEFAULT_GREETING;
   }
 
@@ -290,76 +267,53 @@
   }
 
   /* ------------------------------------------------------------------------
-     PERSONALIZATION & SHAREABLE LINK
+     SIMPLE ONE-TAP SITE LINK SHARING
      ------------------------------------------------------------------------ */
 
-  function escapeHtml(str) {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function applyPersonalization() {
-    const to = state.to.trim();
-    const from = state.from.trim();
-    const msg = state.msg.trim();
-
-    if (to) {
-      dom.portalRecipientTag.textContent = `A 2027 SURPRISE FOR ${to.toUpperCase()}`;
-      dom.portalTitle.innerHTML = `${escapeHtml(to)}, Shine in <span class="foil-shimmer">2027</span>`;
-      dom.eyebrowText.textContent = `WITH LOVE FOR ${to.toUpperCase()}`;
-    } else {
-      dom.portalRecipientTag.textContent = 'A MAGICAL 2027 SURPRISE';
-      dom.portalTitle.innerHTML = `Shine Bright in <span class="foil-shimmer">2027</span>`;
-      dom.eyebrowText.textContent = 'WISHING YOU MAGIC & JOY';
-    }
-
-    if (from) {
-      dom.portalSubtitle.textContent = `${from} sent you this sparkling Happy New Year 2027 surprise — tap anywhere for full-volume voice & fireworks!`;
-    } else {
-      dom.portalSubtitle.textContent = 'Tap anywhere to open your sparkling celebration with full-volume fireworks & a warm New Year voice wish.';
-    }
-
-    if (msg) {
-      dom.floatingWishQuote.textContent = `“${msg}”`;
-    }
-
-    dom.shareToInput.value = to;
-    dom.shareFromInput.value = from;
-    dom.shareMsgInput.value = msg;
-    refreshShareLink();
-  }
-
-  function readQueryParams() {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      state.to = (params.get('to') || '').slice(0, 40);
-      state.from = (params.get('from') || '').slice(0, 40);
-      state.msg = (params.get('msg') || '').slice(0, 160);
-    } catch (e) {
-      // ignore
-    }
-    applyPersonalization();
-  }
-
-  function refreshShareLink() {
-    const base = window.location.origin === 'null'
+  function getSiteLink() {
+    return window.location.origin === 'null'
       ? window.location.href.split('?')[0]
       : window.location.origin + window.location.pathname;
-    const params = new URLSearchParams();
-    const to = dom.shareToInput.value.trim();
-    const from = dom.shareFromInput.value.trim();
-    const msg = dom.shareMsgInput.value.trim();
+  }
 
-    if (to) params.set('to', to);
-    if (from) params.set('from', from);
-    if (msg) params.set('msg', msg);
+  async function shareSiteLink() {
+    if (state.finalLocked) return;
+    const link = getSiteLink();
 
-    const qs = params.toString();
-    dom.generatedLinkOutput.value = qs ? `${base}?${qs}` : base;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Happy New Year 2027 ✨',
+          text: 'Happy New Year 2027! 💖 Open this sparkling voice & fireworks celebration:',
+          url: link
+        });
+        return;
+      } catch (e) {
+        // Fallback to copy
+      }
+    }
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(link);
+        showToast('💖 Link copied! Share the 2027 magic!');
+        return;
+      }
+    } catch (e) {
+      // Fallback below
+    }
+
+    const temp = document.createElement('input');
+    temp.value = link;
+    document.body.appendChild(temp);
+    temp.select();
+    try {
+      document.execCommand('copy');
+      showToast('💖 Link copied! Share the 2027 magic!');
+    } catch (e) {
+      showToast('Copy the URL from your address bar to share!');
+    }
+    document.body.removeChild(temp);
   }
 
   /* ------------------------------------------------------------------------
@@ -382,7 +336,6 @@
     if (state.finalLocked) return;
     state.finalLocked = true;
 
-    dom.shareModal.classList.add('hidden');
     dom.portalOverlay.classList.add('is-dismissed');
     document.body.classList.add('is-final-lock');
     dom.finalLockOverlay.classList.remove('hidden');
@@ -629,22 +582,6 @@
     showToast(`🏮 Floating your wish “${wish}” into the 2027 stars!`);
   }
 
-  async function copyShareLink() {
-    const link = dom.generatedLinkOutput.value;
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(link);
-      } else {
-        dom.generatedLinkOutput.select();
-        document.execCommand('copy');
-      }
-      showToast('💖 Personal 2027 link copied! Share the magic!');
-    } catch (e) {
-      dom.generatedLinkOutput.select();
-      showToast('Link selected — press Ctrl+C to copy!');
-    }
-  }
-
   /* ------------------------------------------------------------------------
      BIND ALL INTERACTIONS (NO RE-SPEAK ON CLICK · LOCKED DURING FINAL 30 MIN)
      ------------------------------------------------------------------------ */
@@ -727,52 +664,8 @@
 
     dom.quickLanternBtn.addEventListener('click', releaseDreamLantern);
 
-    // Share Link Sheet
-    const closeShare = () => dom.shareModal.classList.add('hidden');
-    dom.openShareBtn.addEventListener('click', () => {
-      if (state.finalLocked) return;
-      refreshShareLink();
-      dom.shareModal.classList.remove('hidden');
-    });
-    dom.closeShareModal.addEventListener('click', closeShare);
-    dom.shareModal.addEventListener('click', (e) => {
-      if (e.target === dom.shareModal) closeShare();
-    });
-
-    [dom.shareToInput, dom.shareFromInput, dom.shareMsgInput].forEach((input) => {
-      input.addEventListener('input', refreshShareLink);
-    });
-
-    dom.copyLinkBtn.addEventListener('click', copyShareLink);
-
-    dom.applyPreviewBtn.addEventListener('click', () => {
-      if (state.finalLocked) return;
-      state.to = dom.shareToInput.value.trim();
-      state.from = dom.shareFromInput.value.trim();
-      state.msg = dom.shareMsgInput.value.trim();
-      applyPersonalization();
-      closeShare();
-      engine.launchHeartAndStarShow();
-      showToast('✨ Personal 2027 preview applied!');
-    });
-
-    dom.nativeShareBtn.addEventListener('click', async () => {
-      const link = dom.generatedLinkOutput.value;
-      const to = dom.shareToInput.value.trim();
-      const shareText = to
-        ? `Happy New Year 2027, ${to}! 💖 Open this sparkling voice & fireworks surprise made for you:`
-        : 'Happy New Year 2027! 💖 Open this sparkling voice & fireworks surprise:';
-
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: 'Happy New Year 2027 ✨', text: shareText, url: link });
-          return;
-        } catch (e) {
-          // fallback
-        }
-      }
-      copyShareLink();
-    });
+    // Simple One-Tap Share Link (copies/shares the free Render URL directly)
+    dom.openShareBtn.addEventListener('click', shareSiteLink);
 
     window.addEventListener('keydown', (e) => {
       if (state.finalLocked) {
@@ -782,10 +675,6 @@
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-      if (e.key === 'Escape') {
-        closeShare();
-        return;
-      }
       if (!state.entered && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         igniteFullVolumeExperience();
@@ -797,7 +686,6 @@
      BOOT
      ------------------------------------------------------------------------ */
 
-  readQueryParams();
   updateCountdown();
   setInterval(() => updateCountdown(), 250);
   startAutoColorCycle();

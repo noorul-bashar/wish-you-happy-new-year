@@ -636,27 +636,36 @@
       igniteFullVolumeExperience(true);
     });
 
-    // Trusted iOS & Android click handler on final 30-min lock overlay (NO touchend preventDefault blocking iOS click!)
+    // Trusted iOS & Android click handler on final 30-min lock overlay + dedicated unlock button
     const unlockFinalLockAudio = (e) => {
       if (e) e.stopPropagation();
-      audio.markUserGestureUnlocked();
+      audio.userGestureUnlocked = true;
+      audio.enablePlaybackAudioSession();
+      audio.requestScreenWakeLock();
+
       if (!state.audioUnlocked || !state.speechStartedOnce) {
         state.audioUnlocked = true;
         dom.finalLockAudioHint.classList.add('hidden');
-        audio.startAmbientSparkleLoop();
-        audio.playLanternChime();
+        // SPEAK FIRST synchronously inside iOS click gesture BEFORE heavy Web Audio setup!
         if (lastCountdownTotalSec > 0 && lastCountdownTotalSec <= FINAL_LOCK_SECONDS) {
           if (lastCountdownTotalSec <= 59) {
             audio.speakWarmSecond(lastCountdownTotalSec, { fromGesture: true });
           } else {
             audio.speakCount(formatSpokenCountdownPhrase(lastCountdownTotalSec), false, { fromGesture: true });
           }
+        } else {
+          audio.speakCount('Happy New Year twenty twenty-seven!', false, { fromGesture: true });
         }
+        audio.initAudioContext();
+        audio.startAmbientSparkleLoop();
+        audio.playLanternChime();
       } else {
+        audio.initAudioContext();
         audio.enforceFullVolume();
       }
     };
     dom.finalLockOverlay.addEventListener('click', unlockFinalLockAudio);
+    dom.finalLockAudioHint.addEventListener('click', unlockFinalLockAudio);
 
     // Subtle 3D tilt on Hero 2027
     window.addEventListener('pointermove', (e) => {

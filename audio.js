@@ -449,9 +449,9 @@
         return false;
       }
 
-      this.initAudioContext();
-
+      // CRITICAL iOS FIX: trigger speechSynthesis SYNCHRONOUSLY BEFORE heavy AudioContext init!
       if (!this.synth) {
+        this.initAudioContext();
         this.playCelebrationFanfare();
         return false;
       }
@@ -460,7 +460,7 @@
         this.refreshVoiceList();
       }
 
-      // On Desktop/Android only: wait briefly if voices haven't hydrated yet (never delay inside iOS tap gesture!)
+      // On Desktop/Android only: wait briefly if voices haven't hydrated yet (never delay inside iOS tap!)
       if (!this.isIOS && !this.voicesLoaded && this.rawVoiceCount === 0 && !options._retriedAfterWait) {
         this.pendingSpeech = { text, options: Object.assign({}, options, { _retriedAfterWait: true }) };
         if (this.pendingTimer) clearTimeout(this.pendingTimer);
@@ -476,13 +476,9 @@
       }
 
       const voice = this.getSelectedVoice();
-      // If voices WERE loaded and ALL of them were male, refuse to speak with a male voice
-      if (!voice && this.rawVoiceCount > 0) {
-        this.playCelebrationFanfare();
-        return false;
-      }
-      // On iOS when getVoices() is temporarily empty during first tap, allow native iOS default en-US (Samantha female)!
+      // On non-iOS: if voices loaded and ALL were male, refuse to speak with a male voice
       if (!voice && !this.isIOS) {
+        this.initAudioContext();
         this.playCelebrationFanfare();
         return false;
       }
@@ -493,19 +489,19 @@
       }
 
       const wasActive = Boolean(this.synth.speaking || this.synth.pending);
-      if (wasActive) {
-        try {
-          this.synth.cancel();
-        } catch (e) {
-          // ignore
-        }
+      try {
+        if (wasActive) this.synth.cancel();
+        if (this.synth.paused) this.synth.resume();
+      } catch (e) {
+        // ignore
       }
 
       const cleanDisplay = text.trim();
       const spokenText = (options.spokenText || cleanDisplay).replace(/\b2027\b/g, 'twenty twenty-seven');
 
       const utterance = new SpeechSynthesisUtterance(spokenText);
-      if (voice) {
+      // On iOS, only pin utterance.voice when localService is true (guarantees audio plays instead of missing download); otherwise iOS default en-US IS Samantha!
+      if (voice && (!this.isIOS || voice.localService)) {
         utterance.voice = voice;
         utterance.lang = voice.lang || 'en-US';
       } else {
@@ -513,7 +509,7 @@
       }
 
       const isNaturalHuman = voice ? this.isNeuralOrNatural(voice) : true;
-      utterance.rate = options.rate ?? (isNaturalHuman ? 0.94 : 0.92);
+      utterance.rate = options.rate ?? (this.isIOS ? 0.96 : (isNaturalHuman ? 0.94 : 0.92));
       utterance.pitch = options.pitch ?? (this.isIOS ? 1.0 : (isNaturalHuman ? 1.02 : 1.06));
       utterance.volume = 1.0;
 
@@ -573,12 +569,13 @@
         }
       };
 
-      // Always synchronous on iOS Safari so user gesture activation is preserved!
+      // Synchronous speak FIRST inside iOS user gesture, THEN init Web Audio!
       if (wasActive && !this.isIOS) {
         setTimeout(triggerSpeak, 35);
       } else {
         triggerSpeak();
       }
+      this.initAudioContext();
 
       return true;
     }

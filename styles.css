@@ -602,13 +602,13 @@ body.is-final-lock #fx-canvas {
   font-size: clamp(3.6rem, min(21vw, 31dvh), 14.5rem);
   font-weight: 800;
   letter-spacing: -0.02em;
-  background: var(--year-gradient);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.56)) drop-shadow(0 0 34px var(--glow-main));
-  animation: shimmerFlow 5s linear infinite;
+  color: var(--accent-3);
+  text-shadow:
+    0 0 18px var(--accent-1),
+    0 0 42px var(--glow-main),
+    0 0 78px var(--glow-sec),
+    0 10px 26px rgba(0, 0, 0, 0.58);
+  transition: color 1.6s ease, text-shadow 1.6s ease;
 }
 
 .ft-colon {
@@ -644,17 +644,20 @@ body.is-final-lock #fx-canvas {
 }
 
 .final-ten-audio-hint {
-  margin-top: clamp(4px, 1.5dvh, 14px);
+  margin-top: clamp(8px, 1.8dvh, 18px);
   max-width: 92%;
-  padding: clamp(7px, 1.4dvh, 10px) clamp(14px, 3.6vw, 22px);
+  padding: clamp(10px, 1.8dvh, 13px) clamp(18px, 4.5vw, 28px);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid var(--border-glow);
-  color: var(--accent-3);
-  font-size: clamp(0.72rem, min(2.8vw, 2.4dvh), 0.88rem);
-  font-weight: 600;
+  background: var(--btn-gradient);
+  border: none;
+  color: var(--btn-text);
+  font-family: var(--font-sans);
+  font-size: clamp(0.84rem, min(3.4vw, 2.6dvh), 1rem);
+  font-weight: 700;
   line-height: 1.35;
-  animation: pulseBeat 1.6s ease-in-out infinite;
+  cursor: pointer;
+  box-shadow: 0 10px 30px -4px var(--glow-main);
+  animation: pulseBeat 1.5s ease-in-out infinite;
 }
 
 /* ==========================================================================

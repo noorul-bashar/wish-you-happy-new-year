@@ -53,6 +53,8 @@
 
       const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
       this.isIOS = /iPad|iPhone|iPod/.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      this.isAndroid = /Android/i.test(ua);
+      this.isMobile = this.isIOS || this.isAndroid;
       this.wakeLock = null;
       this.wakeRequesting = false;
       this.wakeWatchdog = null;
@@ -386,7 +388,7 @@
       this.voicesLoaded = true;
       this.onVoicesLoaded(this.voices, this.selectedVoiceURI);
 
-      if (this.pendingSpeech && this.inWebsite && (!this.isIOS || this.userGestureUnlocked)) {
+      if (this.pendingSpeech && this.inWebsite && (!this.isMobile || this.userGestureUnlocked)) {
         const queued = this.pendingSpeech;
         this.pendingSpeech = null;
         if (this.pendingTimer) {
@@ -443,13 +445,13 @@
     speak(text, options = {}) {
       if (!text || !text.trim() || !this.inWebsite) return false;
 
-      // CRITICAL iOS FIX: never jam iOS Safari's SpeechSynthesis queue before first tap!
-      if (this.isIOS && !this.userGestureUnlocked && !options.fromGesture) {
+      // CRITICAL iOS & ANDROID FIX: never jam mobile SpeechSynthesis queue before first tap!
+      if (this.isMobile && !this.userGestureUnlocked && !options.fromGesture) {
         this.onSpeakBlocked(text.trim(), options);
         return false;
       }
 
-      // CRITICAL iOS FIX: trigger speechSynthesis SYNCHRONOUSLY BEFORE heavy AudioContext init!
+      // Trigger speechSynthesis SYNCHRONOUSLY BEFORE heavy AudioContext allocation!
       if (!this.synth) {
         this.initAudioContext();
         this.playCelebrationFanfare();
@@ -460,8 +462,8 @@
         this.refreshVoiceList();
       }
 
-      // On Desktop/Android only: wait briefly if voices haven't hydrated yet (never delay inside iOS tap!)
-      if (!this.isIOS && !this.voicesLoaded && this.rawVoiceCount === 0 && !options._retriedAfterWait) {
+      // On Desktop auto-load only (NOT inside a user tap gesture on Android/iOS): wait briefly if voices haven't hydrated yet
+      if (!this.isMobile && !options.fromGesture && !this.voicesLoaded && this.rawVoiceCount === 0 && !options._retriedAfterWait) {
         this.pendingSpeech = { text, options: Object.assign({}, options, { _retriedAfterWait: true }) };
         if (this.pendingTimer) clearTimeout(this.pendingTimer);
         this.pendingTimer = setTimeout(() => {
@@ -476,8 +478,8 @@
       }
 
       const voice = this.getSelectedVoice();
-      // On non-iOS: if voices loaded and ALL were male, refuse to speak with a male voice
-      if (!voice && !this.isIOS) {
+      // Only refuse when voices actually loaded (rawVoiceCount > 0) AND every single one was male
+      if (!voice && this.rawVoiceCount > 0 && !this.isIOS) {
         this.initAudioContext();
         this.playCelebrationFanfare();
         return false;
@@ -500,7 +502,7 @@
       const spokenText = (options.spokenText || cleanDisplay).replace(/\b2027\b/g, 'twenty twenty-seven');
 
       const utterance = new SpeechSynthesisUtterance(spokenText);
-      // On iOS, only pin utterance.voice when localService is true (guarantees audio plays instead of missing download); otherwise iOS default en-US IS Samantha!
+      // On iOS prefer localService; on Android/Desktop use selected female voice; if getVoices() is still empty, default en-US (Samantha on iOS / Google Female on Android)
       if (voice && (!this.isIOS || voice.localService)) {
         utterance.voice = voice;
         utterance.lang = voice.lang || 'en-US';
@@ -509,7 +511,7 @@
       }
 
       const isNaturalHuman = voice ? this.isNeuralOrNatural(voice) : true;
-      utterance.rate = options.rate ?? (this.isIOS ? 0.96 : (isNaturalHuman ? 0.94 : 0.92));
+      utterance.rate = options.rate ?? (this.isMobile ? 0.96 : (isNaturalHuman ? 0.94 : 0.92));
       utterance.pitch = options.pitch ?? (this.isIOS ? 1.0 : (isNaturalHuman ? 1.02 : 1.06));
       utterance.volume = 1.0;
 
@@ -521,7 +523,7 @@
         this.enforceFullVolume();
         this.onSpeakStart(cleanDisplay, options);
 
-        if (!this.isIOS) {
+        if (!this.isMobile) {
           this.speechHeartbeat = setInterval(() => {
             if (this.synth && this.synth.speaking && !this.synth.paused) {
               try {
@@ -569,8 +571,8 @@
         }
       };
 
-      // Synchronous speak FIRST inside iOS user gesture, THEN init Web Audio!
-      if (wasActive && !this.isIOS) {
+      // Always synchronous on BOTH iOS & Android and inside any user gesture so mobile never drops speech!
+      if (wasActive && !this.isMobile && !options.fromGesture) {
         setTimeout(triggerSpeak, 35);
       } else {
         triggerSpeak();

@@ -747,8 +747,9 @@
   setTimeout(() => engine.launchRocket(window.innerWidth * 0.24, window.innerHeight * 0.22, { type: 'heart' }), 380);
   setTimeout(() => engine.launchRocket(window.innerWidth * 0.76, window.innerHeight * 0.24, { type: 'star' }), 860);
 
-  // On Desktop / Android (non-iOS): auto-start full volume if browser allows autoplay on load
-  if (!audio.isIOS) {
+  // On Desktop only (non-mobile): auto-start full volume if browser allows autoplay on load
+  // On both iOS and Android: clean one-tap unlock button guarantees 100% reliable voice & audio without jamming TTS!
+  if (!audio.isMobile) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
